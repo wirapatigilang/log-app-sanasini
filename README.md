@@ -1,16 +1,38 @@
-# log-app-sanasini
+# Log Stok Sana Sini
 
-Catat barang masuk/keluar harian Bar & Kitchen cafe Sana Sini, hitung stok terkini, susun daftar belanja (ekspor PDF).
+PWA pencatatan stok harian Bar dan Kitchen cafe Sana Sini. Lihat `PROJECT_BRIEF.md` dan
+`.specify/memory/constitution.md`.
 
-Stack: Next.js (App Router, TypeScript, Tailwind) + Postgres (`postgres` client).
+Stack: Next.js (App Router, TypeScript, Tailwind, shadcn/ui) + Supabase (Postgres, Auth, RLS).
 
-## Setup
+## Setup lokal
+
+Butuh Node 22+ dan Docker Desktop yang sedang berjalan (hanya untuk Supabase lokal di laptop).
 
 ```bash
 npm install
-cp .env.example .env.local   # isi DATABASE_URL
-npm run db:migrate           # aman dijalankan berulang
+npx supabase start           # API di http://127.0.0.1:55321, Studio di :55323
+npx supabase db reset        # jalankan supabase/migrations + supabase/seed.sql
+npx supabase status -o env   # salin ANON_KEY dan SERVICE_ROLE_KEY ke .env.local (lihat .env.example)
 npm run dev
 ```
 
-Skema ada di `db/schema.sql`. Stok tidak disimpan: dihitung dari jumlah `movements` per barang (view `stock`).
+Port Supabase project ini 553xx (bukan default 543xx) supaya bisa jalan berdampingan dengan
+project Supabase lain.
+
+User lokal (password `password123`): `admin@sanasini.test`, `bar@sanasini.test`,
+`kitchen@sanasini.test`.
+
+## Cek sebelum selesai
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+`npm test` butuh Supabase lokal yang menyala.
+
+## Admin pertama di production
+
+1. Supabase dashboard → Authentication → Add user (email + password, auto-confirm).
+2. SQL editor:
+   `insert into profiles (id, nama, email, role) values ('<user id>', '<nama>', '<email>', 'admin');`
