@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { PasswordForm, UserForm } from "../forms";
 
@@ -14,11 +15,14 @@ export default async function EditUserPage({ params }: PageProps<"/admin/users/[
 
   return (
     <>
-      <h1 className="text-xl font-semibold">{user.nama}</h1>
-      <UserForm user={user} />
-      <hr />
-      <h2 className="font-semibold">Ganti password</h2>
-      <PasswordForm id={user.id} />
+      <PageHeader title="Ubah user" subtitle={user.email} />
+      <section className="rounded-2xl bg-card p-4">
+        <UserForm user={user} />
+      </section>
+      <section className="flex flex-col gap-4 rounded-2xl bg-card p-4">
+        <h2 className="font-semibold">Ganti password</h2>
+        <PasswordForm id={user.id} />
+      </section>
     </>
   );
 }

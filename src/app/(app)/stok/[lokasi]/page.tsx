@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Package } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUser, homePath } from "@/lib/auth";
+import { todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) {
@@ -15,9 +18,10 @@ export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) 
 
   return (
     <>
+      <PageHeader title="Stok" subtitle={`${todayWib()} · ${location.nama}`} />
       {user.role === "admin" && (
         <Tabs value={lokasi}>
-          <TabsList className="h-11 w-full">
+          <TabsList className="w-full">
             {locations!.map((l) => (
               <TabsTrigger key={l.id} value={l.id} asChild>
                 <Link href={`/stok/${l.id}`}>{l.nama}</Link>
@@ -26,8 +30,11 @@ export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) 
           </TabsList>
         </Tabs>
       )}
-      <h1 className="text-xl font-semibold">Stok {location.nama}</h1>
-      <p className="text-muted-foreground">Belum ada data stok</p>
+      <section className="flex flex-col items-center gap-2 rounded-2xl bg-card px-4 py-10 text-center">
+        <Package className="size-6 text-muted-foreground" aria-hidden />
+        <h2 className="font-semibold">Stok {location.nama}</h2>
+        <p className="text-sm text-muted-foreground">Belum ada data stok</p>
+      </section>
     </>
   );
 }

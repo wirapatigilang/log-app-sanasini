@@ -23,7 +23,7 @@ export function LoginForm() {
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Memproses…" : "Masuk"}
       </Button>
     </form>

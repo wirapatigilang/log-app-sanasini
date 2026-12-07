@@ -1,10 +1,13 @@
+import { PageHeader } from "@/components/page-header";
 import { UserForm } from "../forms";
 
 export default function NewUserPage() {
   return (
     <>
-      <h1 className="text-xl font-semibold">Tambah user</h1>
-      <UserForm />
+      <PageHeader title="Tambah user" />
+      <section className="rounded-2xl bg-card p-4">
+        <UserForm />
+      </section>
     </>
   );
 }
