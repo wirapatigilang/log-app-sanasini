@@ -257,3 +257,22 @@ Task: "Create src/app/(app)/admin/users/new/page.tsx (T027)"
 - T034: quickstart steps 1–8 passed in headless Chrome at 390px (17 checks). The admin
   "Ganti password" form was not exercised in the browser; its database effect is covered by T023.
 - T035 stays open: needs a real phone on 4G against a deployed instance.
+- T036: migration `20261208000003_password_and_self_guard.sql`. `admin_set_password` writes the
+  bcrypt hash itself (password, revocation and audit in one transaction) and sets a
+  transaction-local flag; trigger `guard_password_change` on `auth.users` refuses any other
+  password update. Verified: a staf `auth.updateUser({ password })` now fails (test), and the old
+  `admin_record_password_change` + GoTrue admin call was removed.
+- T038: the self check runs after the last-admin check, so a lone admin still gets `last_admin`.
+- T040: checked in headless Chrome against a production build (4 checks).
+- Local Supabase allows 30 sign-ins per 5 minutes; running `npm test` and the browser
+  walkthrough back to back can hit it, and the login page then shows "Email atau password
+  salah".
+
+## Phase 8: Convergence
+
+- [X] T036 CRITICAL: Block staf from changing their own password through the Auth API (`supabase.auth.updateUser({ password })` currently succeeds for `bar@sanasini.test` and is neither audited nor session-revoking); enforce server-side so only `setPassword` (service role) can change passwords, and add a test in `tests/admin-users.test.ts` proving a staf self-change fails per FR-006, FR-015, Constitution II (contradicts)
+- [X] T037 Restore the auth guard in `src/app/(app)/layout.tsx` by calling `getCurrentUser()` (removed during the Figma restyle, so a new `(app)` page that forgets its own check is protected only by the proxy) per plan: project structure `layout.tsx  # requires valid profile` (partial)
+- [X] T038 Refuse an admin deactivating their own account even when other active admins exist (`admin_update_profile` only refuses the last admin), show "Minimal harus ada satu admin aktif" or a self-specific message, and add a test in `tests/admin-users.test.ts` per spec Edge Cases: admin menonaktifkan dirinya sendiri (partial)
+- [X] T039 Stop test runs from leaving active admin users behind (`createTestUser` in `tests/helpers.ts` never cleans up), since extra admins made quickstart step 8 deactivate and ban `admin@sanasini.test` instead of showing the last-admin refusal; deactivate or delete created users after each test, or document `npx supabase db reset` before the walkthrough in `specs/001-role-location-access/quickstart.md` per FR-009, T034 (partial)
+- [X] T040 [P] Exercise the admin "Ganti password" form in the browser at 390px (old password rejected, new password logs in) and record the result in `specs/001-role-location-access/quickstart.md` per US3/AC5, T034 (partial)
+- [X] T041 [P] Record the Figma restyle in `specs/001-role-location-access/contracts/ui.md`: header replaced by `src/components/page-header.tsx` (Space Mono title, WIB date, 44px avatar menu with Stok / Kelola user / Keluar instead of the header name, "User" link and Keluar button from T017/T029), Plus Jakarta Sans + Space Mono fonts, `public/brand-mark.svg`, `src/lib/date.ts` per T017, T029 (unrequested)

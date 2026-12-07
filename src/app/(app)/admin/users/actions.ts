@@ -14,6 +14,8 @@ const messages: Record<string, string> = {
   location_not_allowed: "Admin tidak terikat lokasi",
   email_taken: "Email sudah dipakai",
   last_admin: "Minimal harus ada satu admin aktif",
+  self_deactivate: "Anda tidak bisa menonaktifkan akun sendiri",
+  weak_password: "Password minimal 8 karakter",
   not_found: "User tidak ditemukan",
 };
 const toMessage = (error: { message: string }) => messages[error.message] ?? "Gagal menyimpan. Coba lagi.";
@@ -87,10 +89,8 @@ export async function setPassword(_: FormState, fd: FormData): Promise<FormState
   const password = readPassword(fd);
   if (!password) return { error: "Password minimal 8 karakter" };
 
-  const { error } = await createAdminClient().auth.admin.updateUserById(id, { password });
-  if (error) return { error: "Gagal mengganti password. Coba lagi." };
   const supabase = await createClient();
-  const { error: rpcError } = await supabase.rpc("admin_record_password_change", { p_id: id });
-  if (rpcError) return { error: toMessage(rpcError) };
+  const { error } = await supabase.rpc("admin_set_password", { p_id: id, p_password: password });
+  if (error) return { error: toMessage(error) };
   return { ok: "Password diganti" };
 }

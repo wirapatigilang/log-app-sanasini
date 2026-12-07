@@ -44,6 +44,11 @@ cover every row of the table in [contracts/database.md](contracts/database.md) (
 7. Admin deactivates the bar user → bar user's next page load goes to `/login`; logging in shows
    "Akun Anda nonaktif. Hubungi admin." (SC-006).
 8. Admin tries to deactivate themself as the only admin → "Minimal harus ada satu admin aktif".
+   With other admins active it is still refused: "Anda tidak bisa menonaktifkan akun sendiri".
+   `npm test` deactivates the test admins it creates (`tests/teardown.ts`), so this step works
+   after a test run; `npx supabase db reset` also restores the three seeded users.
+   - Admin "Ganti password" (US3 scenario 5): 2026-12-08, production build at 390px: "Password
+     diganti" shown, old password refused, new password lands on `/stok/bar`.
 9. Login timing on a real phone over 4G: from tapping "Masuk" to the stock page < 3 s (SC-003).
    - 2026-12-08, local production build, headless Chrome at 390px: 77–140 ms (5 runs).
    - Real phone over 4G: not measured yet.

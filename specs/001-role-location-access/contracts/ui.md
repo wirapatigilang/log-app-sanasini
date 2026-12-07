@@ -14,6 +14,18 @@ input text ≥ 16px, no hover-only interactions (Constitution III).
 | `/admin/users/new` | admin | Create form. |
 | `/admin/users/[id]` | admin | Edit nama, peran, lokasi, status; separate "Ganti password" form. |
 
+## Layout (Figma PWA-Log-Sana-Sini, Mockup v2 "02 · Stok")
+
+- Theme tokens, fonts (Plus Jakarta Sans for text, Space Mono for headings and numbers) and
+  component sizes (input 48px, primary button 52px) come from the Figma Design System page.
+- Every `(app)` page starts with `src/components/page-header.tsx`: Space Mono title, subtitle
+  (stock pages: WIB date from `src/lib/date.ts` · location), and a 44px avatar with the user's
+  initials. Tapping the avatar opens the account menu: Stok, Kelola user (admin only), Keluar.
+  This replaces the earlier header with the name, a "User" link and a Keluar button.
+- `/login` shows `public/brand-mark.svg` and the "SANA SINI / Log Stok Harian" wordmark above
+  the form card.
+- Bottom nav, alert banner, search and stock rows from the mockup belong to later features.
+
 Any signed-in request where the DAL finds no valid profile (inactive or revoked session) signs
 out and redirects to `/login`. Staf on `/admin/*` → redirect to `/stok/<own location>`.
 

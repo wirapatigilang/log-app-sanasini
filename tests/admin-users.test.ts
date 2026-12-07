@@ -90,6 +90,13 @@ describe("admin_update_profile", () => {
     }
   });
 
+  it("refuses an admin deactivating their own account while other admins are active", async () => {
+    const self = await createTestUser("admin");
+    const db = await signIn(self.email);
+    const { error } = await db.rpc("admin_update_profile", update(self.id, "Test admin", "admin", null, false));
+    expect(error?.message).toBe("self_deactivate");
+  });
+
   it("deactivation cuts off the user's existing session", async () => {
     const db = await adminDb();
     const user = await createTestUser("staf", "bar");
@@ -112,18 +119,35 @@ describe("admin_update_profile", () => {
   });
 });
 
-describe("admin_record_password_change", () => {
-  it("revokes existing sessions and audits without values", async () => {
+describe("admin_set_password", () => {
+  it("changes the password, revokes existing sessions and audits without values", async () => {
     const db = await adminDb();
     const user = await createTestUser("staf", "kitchen");
     const userDb = await signIn(user.email);
     await new Promise((r) => setTimeout(r, 1100));
 
-    expect((await db.rpc("admin_record_password_change", { p_id: user.id })).error).toBeNull();
+    expect((await db.rpc("admin_set_password", { p_id: user.id, p_password: "passwordbaru1" })).error).toBeNull();
     expect((await userDb.from("profiles").select("id")).data).toEqual([]);
+    await expect(signIn(user.email)).rejects.toThrow(); // old password (US3/AC5)
+    await signIn(user.email, "passwordbaru1");
     expect(await changesOf(user.id)).toEqual([
       { change: "password", old_value: null, new_value: null, changed_by: "00000000-0000-0000-0000-00000000a001" },
     ]);
+  });
+
+  it("refuses passwords shorter than 8 characters", async () => {
+    const db = await adminDb();
+    const user = await createTestUser("staf", "bar");
+    expect((await db.rpc("admin_set_password", { p_id: user.id, p_password: "short" })).error?.message).toBe("weak_password");
+  });
+});
+
+describe("password change outside admin_set_password", () => {
+  it("is refused for a staf changing their own password (FR-006)", async () => {
+    const user = await createTestUser("staf", "bar");
+    const userDb = await signIn(user.email);
+    expect((await userDb.auth.updateUser({ password: "gantisendiri1" })).error).not.toBeNull();
+    await signIn(user.email); // old password still works
   });
 });
 
@@ -134,7 +158,7 @@ describe("staf calling admin functions", () => {
     const calls = [
       db.rpc("admin_create_profile", { p_id: target.id, p_nama: "X", p_email: "x@sanasini.test", p_role: "staf", p_location_id: "bar" }),
       db.rpc("admin_update_profile", update(target.id, "X", "admin", null, true)),
-      db.rpc("admin_record_password_change", { p_id: target.id }),
+      db.rpc("admin_set_password", { p_id: target.id, p_password: "password999" }),
     ];
     for (const { error } of await Promise.all(calls)) expect(error?.message).toBe("not_admin");
   });

@@ -22,14 +22,20 @@ Common precondition for every function: `app.is_admin()` is true, else `not_admi
   `auth.sessions`.
 - Locks all active admin rows (`for update`) before checking the last-admin rule.
 - Errors: `not_admin`, `location_required`, `last_admin` (change would leave zero active
-  admins, including an admin deactivating or demoting themself as the last one).
+  admins, including an admin deactivating or demoting themself as the last one),
+  `self_deactivate` (an admin deactivating their own account while other admins are active).
 - Returns `active_changed boolean` so the action knows to ban or unban.
 
-## admin_record_password_change(p_id uuid)
+## admin_set_password(p_id uuid, p_password text)
 
-- Sets `sessions_revoked_at = now()`, deletes the user's `auth.sessions` rows, writes
-  `user_changes` (`change = 'password'`, no values).
-- Errors: `not_admin`.
+Migration `20261208000003_password_and_self_guard.sql` (replaces `admin_record_password_change`).
+
+- Sets the bcrypt hash in `auth.users`, sets `sessions_revoked_at = now()`, deletes the user's
+  `auth.sessions` rows, writes `user_changes` (`change = 'password'`, no values), all in one
+  transaction.
+- Errors: `not_admin`, `weak_password` (< 8 characters), `not_found`.
+- Trigger `guard_password_change` on `auth.users` refuses any other password update, including a
+  user calling the Auth API to change their own password (FR-006).
 
 ## Direct table access (must be refused, tested in SC-001)
 
