@@ -1,42 +1,61 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Package } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUser, homePath } from "@/lib/auth";
-import { todayWib } from "@/lib/date";
+import { startOfTodayWib, todayWib } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
-
-type StockRow = {
-  par_level: number;
-  items: { id: string; nama: string; kategori: string; satuan: string };
-};
-
-const fmt = (n: number) => new Intl.NumberFormat("id-ID").format(n);
+import { StockList } from "./stock-list";
+import { TodayList, type TodayRow } from "./today-list";
 
 export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) {
   const [{ lokasi }, user] = await Promise.all([params, getCurrentUser()]);
   if (user.role === "staf" && lokasi !== user.location_id) redirect(homePath(user));
+  const isAdmin = user.role === "admin";
 
   const supabase = await createClient();
-  const { data: locations } = await supabase.from("locations").select("id, nama").order("id");
+  let today = supabase
+    .from("stock_movements")
+    .select("id, location_id, tipe, qty, catatan, created_at, user_id, items(nama, satuan)")
+    .eq("location_id", lokasi)
+    .is("deleted_at", null)
+    .gte("created_at", startOfTodayWib())
+    .order("created_at", { ascending: false });
+  if (!isAdmin) today = today.eq("user_id", user.id);
+
+  const [{ data: locations }, { data: stock }, { data: moves }, { data: names }] = await Promise.all([
+    supabase.from("locations").select("id, nama").order("id"),
+    supabase
+      .from("current_stock")
+      .select("item_id, nama, satuan, par_level, stok, is_kritis")
+      .eq("location_id", lokasi)
+      .order("nama"),
+    today,
+    isAdmin ? supabase.from("profile_names").select("id, nama") : Promise.resolve({ data: [] }),
+  ]);
   const location = locations?.find((l) => l.id === lokasi);
   if (!location) notFound();
 
-  // Active rows of active items in this location (RLS keeps staf to their own location).
-  const { data } = await supabase
-    .from("item_locations")
-    .select("par_level, items!inner(id, nama, kategori, satuan, active)")
-    .eq("location_id", lokasi)
-    .eq("active", true)
-    .eq("items.active", true)
-    .order("items(nama)"); // sorts the rows; `referencedTable` would only sort the embed
-  const rows = (data ?? []) as unknown as StockRow[];
+  const nameOf = new Map((names ?? []).map((n) => [n.id, n.nama]));
+  const todayRows: TodayRow[] = (moves ?? []).map((m) => {
+    const item = m.items as unknown as { nama: string; satuan: string };
+    return {
+      id: m.id,
+      location_id: m.location_id,
+      tipe: m.tipe,
+      jumlah: Math.abs(m.qty),
+      catatan: m.catatan,
+      created_at: m.created_at,
+      nama: item.nama,
+      satuan: item.satuan,
+      recorder: isAdmin ? (nameOf.get(m.user_id) ?? null) : null,
+    };
+  });
 
   return (
     <>
       <PageHeader title="Stok" subtitle={`${todayWib()} · ${location.nama}`} />
-      {user.role === "admin" && (
+      {isAdmin && (
         <Tabs value={lokasi}>
           <TabsList className="w-full">
             {locations!.map((l) => (
@@ -47,23 +66,8 @@ export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) 
           </TabsList>
         </Tabs>
       )}
-      {rows.length === 0 ? (
-        <section className="flex flex-col items-center gap-2 rounded-2xl bg-card px-4 py-10 text-center">
-          <Package className="size-6 text-muted-foreground" aria-hidden />
-          <p className="text-sm text-muted-foreground">Belum ada barang</p>
-        </section>
-      ) : (
-        <ul className="divide-y overflow-hidden rounded-2xl bg-card">
-          {rows.map((row) => (
-            <li key={row.items.id} className="px-4 py-3">
-              <p className="font-semibold">{row.items.nama}</p>
-              <p className="text-xs font-medium text-muted-foreground">
-                {row.items.kategori} · par {fmt(row.par_level)} {row.items.satuan}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <StockList rows={stock ?? []} />
+      <TodayList rows={todayRows} title={isAdmin ? "Catatan hari ini" : "Catatan saya hari ini"} />
     </>
   );
 }

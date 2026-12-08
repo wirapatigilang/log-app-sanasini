@@ -14,6 +14,11 @@ export async function teardown() {
   const items = (await db.from("items").select("id").like("nama", "Test item %")).data ?? [];
   const itemIds = items.map((i) => i.id);
 
+  const moves = (await db.from("stock_movements").select("id")
+    .or(`item_id.in.(${itemIds}),user_id.in.(${userIds})`)).data ?? [];
+  const moveIds = moves.map((m) => m.id);
+  check(await db.from("stock_movement_changes").delete().in("movement_id", moveIds));
+  check(await db.from("stock_movements").delete().in("id", moveIds));
   check(await db.from("item_changes").delete().in("item_id", itemIds));
   check(await db.from("item_locations").delete().in("item_id", itemIds));
   check(await db.from("items").delete().in("id", itemIds));

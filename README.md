@@ -25,7 +25,8 @@ User lokal (password `password123`): `admin@sanasini.test`, `bar@sanasini.test`,
 
 `supabase/seed.sql` juga mengisi contoh barang (Gula pasir, Susu UHT, Biji kopi arabika, Ayam
 fillet, Bawang merah, Sirup vanilla, dan satu barang nonaktif Santan instan) beserta par level
-per lokasi, supaya halaman Stok dan Barang langsung ada isinya.
+per lokasi, plus contoh catatan stok (masuk/keluar/waste) sehingga sebagian barang berstatus
+Kritis dan sebagian Aman, supaya halaman Stok dan Barang langsung ada isinya.
 
 ## Cek sebelum selesai
 

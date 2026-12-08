@@ -8,7 +8,8 @@ All screens: Bahasa Indonesia, 360–430px first, touch targets ≥ 44px, input 
 - Admin: floating bottom navbar on every `(app)` page — Stok (`/`), Barang (`/admin/barang`),
   User (`/admin/users`); the current section is highlighted.
 - Avatar menu (everyone): name + Keluar.
-- Staf: no navbar in this feature.
+- Staf: no navbar in this feature. (Feature 003 adds a navbar for everyone: staf Stok · Catat,
+  admin Stok · Barang · Catat · User.)
 
 ## Routes
 
