@@ -3,13 +3,15 @@ import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUser, homePath } from "@/lib/auth";
-import { startOfTodayWib, todayWib } from "@/lib/date";
+import { ClipboardCheck } from "lucide-react";
+import { lastOpnameText, startOfTodayWib, todayWib } from "@/lib/date";
+import { opnameStatus } from "@/lib/opname";
 import { createClient } from "@/lib/supabase/server";
 import { StockList } from "./stock-list";
 import { TodayList, type TodayRow } from "./today-list";
 
-export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) {
-  const [{ lokasi }, user] = await Promise.all([params, getCurrentUser()]);
+export default async function StokPage({ params, searchParams }: PageProps<"/stok/[lokasi]">) {
+  const [{ lokasi }, { opname: saved }, user] = await Promise.all([params, searchParams, getCurrentUser()]);
   if (user.role === "staf" && lokasi !== user.location_id) redirect(homePath(user));
   const isAdmin = user.role === "admin";
 
@@ -35,6 +37,7 @@ export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) 
   ]);
   const location = locations?.find((l) => l.id === lokasi);
   if (!location) notFound();
+  const opname = (await opnameStatus(supabase, [lokasi]))[lokasi]; // draftCounted 0 = draft opened but empty
 
   const nameOf = new Map((names ?? []).map((n) => [n.id, n.nama]));
   const todayRows: TodayRow[] = (moves ?? []).map((m) => {
@@ -43,7 +46,7 @@ export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) 
       id: m.id,
       location_id: m.location_id,
       tipe: m.tipe,
-      jumlah: Math.abs(m.qty),
+      jumlah: m.tipe === "opname" ? m.qty : Math.abs(m.qty),
       catatan: m.catatan,
       created_at: m.created_at,
       nama: item.nama,
@@ -66,6 +69,22 @@ export default async function StokPage({ params }: PageProps<"/stok/[lokasi]">) 
           </TabsList>
         </Tabs>
       )}
+      {typeof saved === "string" && (
+        <p role="status" className="rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">
+          Opname tersimpan · {saved} barang disesuaikan
+        </p>
+      )}
+      <div className="flex flex-col rounded-2xl bg-card px-4 pt-3 pb-1">
+        <p className="text-xs font-medium text-muted-foreground">{lastOpnameText(opname.lastAt, opname.lastBy)}</p>
+        <Link
+          href={`/opname/${lokasi}`}
+          prefetch={false}
+          className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary"
+        >
+          <ClipboardCheck className="size-4" aria-hidden />
+          {opname.draftCounted ? `Lanjutkan opname (${opname.draftCounted} dihitung)` : "Mulai opname"}
+        </Link>
+      </div>
       <StockList rows={stock ?? []} />
       <TodayList rows={todayRows} title={isAdmin ? "Catatan hari ini" : "Catatan saya hari ini"} />
     </>

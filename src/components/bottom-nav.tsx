@@ -2,25 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardCheck, House, Package, Plus, Users } from "lucide-react";
+import { ClipboardCheck, House, Package, Plus, Users, Warehouse } from "lucide-react";
 import { useCatat } from "@/app/(app)/catat/catat-sheet";
 import { cn } from "cn";
 
 type Item = { href: string; label: string; icon: typeof House; active: (p: string) => boolean };
 
-export function BottomNav({ isAdmin, stokHref }: { isAdmin: boolean; stokHref: string }) {
+export function BottomNav({ isAdmin, location }: { isAdmin: boolean; location: string }) {
   const pathname = usePathname();
   const { open } = useCatat();
   const items: (Item | "catat")[] = [
     { href: "/", label: "Beranda", icon: House, active: (p) => p === "/" },
-    { href: stokHref, label: "Stok", icon: ClipboardCheck, active: (p) => p.startsWith("/stok") },
+    { href: `/stok/${location}`, label: "Stok", icon: Warehouse, active: (p) => p.startsWith("/stok") },
     "catat",
     ...(isAdmin
       ? [
           { href: "/admin/barang", label: "Barang", icon: Package, active: (p: string) => p.startsWith("/admin/barang") },
           { href: "/admin/users", label: "User", icon: Users, active: (p: string) => p.startsWith("/admin/users") },
         ]
-      : []),
+      : [{ href: `/opname/${location}`, label: "Opname", icon: ClipboardCheck, active: (p: string) => p.startsWith("/opname") }]),
   ];
 
   return (
@@ -52,6 +52,7 @@ export function BottomNav({ isAdmin, stokHref }: { isAdmin: boolean; stokHref: s
             <li key={href}>
               <Link
                 href={href}
+                prefetch={href.startsWith("/opname") ? false : undefined} // opening opname starts a draft
                 aria-label={label}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(

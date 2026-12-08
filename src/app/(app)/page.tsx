@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ChevronRight, ClipboardCheck, Package, TriangleAlert, Users } from "lucide-react";
 import { AccountMenu } from "@/components/account-menu";
 import { getCurrentUser, homePath, type Profile } from "@/lib/auth";
-import { todayWib } from "@/lib/date";
+import { lastOpnameText, todayWib } from "@/lib/date";
+import { opnameStatus } from "@/lib/opname";
 import { createClient } from "@/lib/supabase/server";
 import { CatatTiles } from "./catat/catat-tiles";
 
@@ -17,7 +18,11 @@ export default async function BerandaPage() {
 async function StaffHome({ user }: { user: Profile }) {
   const location = user.location_id ?? "bar";
   const supabase = await createClient();
-  const { data: stock } = await supabase.from("current_stock").select("is_kritis").eq("location_id", location);
+  const [{ data: stock }, status] = await Promise.all([
+    supabase.from("current_stock").select("is_kritis").eq("location_id", location),
+    opnameStatus(supabase, [location]),
+  ]);
+  const opname = status[location];
   const total = stock?.length ?? 0;
   const kritis = stock?.filter((s) => s.is_kritis).length ?? 0;
 
@@ -44,6 +49,10 @@ async function StaffHome({ user }: { user: Profile }) {
 
       <CatatTiles />
 
+      {!!opname.draftCounted && (
+        <DraftCard location={location} counted={opname.draftCounted} total={total} />
+      )}
+
       <section className="relative flex flex-col gap-4 overflow-hidden rounded-3xl border bg-card p-[18px]">
         <span
           aria-hidden
@@ -61,8 +70,32 @@ async function StaffHome({ user }: { user: Profile }) {
           <Stat value={total} label="barang" />
           <Stat value={kritis} label="kritis" className="text-primary" />
         </div>
+        <p className="relative text-xs font-medium text-muted-foreground">{lastOpnameText(opname.lastAt, opname.lastBy)}</p>
       </section>
     </>
+  );
+}
+
+function DraftCard({ location, counted, total }: { location: string; counted: number; total: number }) {
+  return (
+    <Link
+      href={`/opname/${location}`}
+      prefetch={false}
+      className="flex items-center gap-3 rounded-3xl bg-primary p-[18px] text-primary-foreground active:scale-[0.98]"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-[#002324]">
+        <ClipboardCheck className="size-5" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-heading text-[17px] leading-[1.3] font-bold tracking-[-0.01em]">
+          Lanjutkan opname {LOCATION_NAME[location as keyof typeof LOCATION_NAME]}
+        </span>
+        <span className="text-xs font-medium text-[#cce1e1]">
+          {counted} dari {total} dihitung
+        </span>
+      </span>
+      <ChevronRight className="size-5 shrink-0" aria-hidden />
+    </Link>
   );
 }
 
@@ -77,10 +110,11 @@ function Stat({ value, label, className }: { value: number; label: string; class
 
 async function AdminHome({ user }: { user: Profile }) {
   const supabase = await createClient();
-  const [{ data: stock }, { count: itemCount }, { count: userCount }] = await Promise.all([
+  const [{ data: stock }, { count: itemCount }, { count: userCount }, opname] = await Promise.all([
     supabase.from("current_stock").select("location_id, is_kritis"),
     supabase.from("items").select("id", { count: "exact", head: true }).eq("active", true),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
+    opnameStatus(supabase, ["bar", "kitchen"]),
   ]);
   const rows = stock ?? [];
   const count = (loc: string, kritisOnly = false) =>
@@ -125,6 +159,13 @@ async function AdminHome({ user }: { user: Profile }) {
           </div>
         </div>
       </header>
+
+      {(["bar", "kitchen"] as const).map(
+        (loc) =>
+          !!opname[loc].draftCounted && (
+            <DraftCard key={loc} location={loc} counted={opname[loc].draftCounted!} total={count(loc)} />
+          ),
+      )}
 
       <section className="flex flex-col gap-3 pt-3">
         <h2 className="font-heading text-[17px] leading-[1.3] font-bold tracking-[-0.01em]">Kelola</h2>

@@ -33,4 +33,18 @@ entry, success removes it, `stokSeen` kept only for offline entries (SC-005).
 
 ## Recorded results
 
-(filled in by /speckit-implement)
+2026-12-08, local Supabase, production build (`next start`), Chrome at 390×844:
+
+- `npx supabase db reset && npm run lint && npm run typecheck && npm test && npm run build`: all
+  pass, 7 files / 69 tests (`tests/opname.test.ts` 8, `tests/opname-queue.test.ts` 3). Teardown
+  leaves no opname sessions, counts or movements behind.
+- Steps 1–7, scripted walkthrough (19 checks, all pass): staf Kitchen opens Opname from the
+  navbar; Gula 4,5 shows −1,5 kg and "diisi Staf Kitchen · {jam}"; Ringkasan "2 dihitung ·
+  1 selisih · 1 tidak dihitung"; Kembali keeps values; Beranda shows "2 dari 3 dihitung"; admin
+  opens the same draft and adds a count, staf sees it after reload; offline: banner, "belum
+  terkirim", page reopens offline with the queued value, Simpan blocked with "Sambungkan internet
+  untuk menyimpan"; back online the queue drains and Simpan works; Stok page shows "Opname
+  tersimpan · 2 barang disesuaikan", "Opname terakhir hari ini {jam} · Staf Kitchen", "Mulai
+  opname" (no new draft), Gula 4,5, and Opname rows (not editable) in today's list.
+- Step 8 (SC-003, 30 items < 10 min) not timed by a person: seed has 3 items per location. The
+  flow is one input per row with Enter jumping to the next row; time it once with real stock.

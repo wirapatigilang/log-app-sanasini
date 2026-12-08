@@ -28,6 +28,18 @@ fillet, Bawang merah, Sirup vanilla, dan satu barang nonaktif Santan instan) bes
 per lokasi, plus contoh catatan stok (masuk/keluar/waste) sehingga sebagian barang berstatus
 Kritis dan sebagian Aman, supaya halaman Stok dan Barang langsung ada isinya.
 
+## Opname
+
+Menu Opname (staf) atau tombol "Mulai opname" di halaman Stok membuka draf opname lokasi itu;
+satu draf per lokasi, dipakai bersama. Barang yang tidak diisi tidak berubah stoknya. Saat
+disimpan, selisih (fisik − stok sistem saat hitungan masuk) dicatat sebagai baris Opname yang
+tidak bisa diubah atau dihapus.
+
+Hitungan tetap bisa diisi tanpa sinyal: disimpan di HP (localStorage) dan dikirim otomatis saat
+online; "Simpan opname" baru aktif setelah semua terkirim. Halaman opname bisa dibuka ulang
+offline lewat service worker (`public/sw.js`) yang hanya terdaftar di production build
+(`npm run build && npm start`), tidak di `npm run dev`.
+
 ## Cek sebelum selesai
 
 ```bash

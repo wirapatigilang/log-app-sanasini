@@ -5,9 +5,14 @@ import { timeWib } from "@/lib/date";
 import { num } from "@/lib/number";
 import { useCatat, type EditableMovement } from "../../catat/catat-sheet";
 
-export type TodayRow = EditableMovement & { created_at: string; recorder: string | null };
+/** `jumlah` is positive, except for opname rows where it is the signed difference. */
+export type TodayRow = Omit<EditableMovement, "tipe"> & {
+  tipe: EditableMovement["tipe"] | "opname";
+  created_at: string;
+  recorder: string | null;
+};
 
-const LABEL = { masuk: "Masuk", keluar: "Keluar", waste: "Waste" } as const;
+const LABEL = { masuk: "Masuk", keluar: "Keluar", waste: "Waste", opname: "Opname" } as const;
 
 export function TodayList({ rows, title }: { rows: TodayRow[]; title: string }) {
   const { edit } = useCatat();
@@ -20,7 +25,13 @@ export function TodayList({ rows, title }: { rows: TodayRow[]; title: string }) 
         <ul className="divide-y overflow-hidden rounded-2xl bg-card">
           {rows.map((r) => (
             <li key={r.id}>
-              <button type="button" onClick={() => edit(r)} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left">
+              {/* Opname rows are final (feature 004): shown, never opened for editing. */}
+              <button
+                type="button"
+                disabled={r.tipe === "opname"}
+                onClick={() => r.tipe !== "opname" && edit({ ...r, tipe: r.tipe })}
+                className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+              >
                 <Badge variant={r.tipe === "masuk" ? "default" : "secondary"} className="w-16">
                   {LABEL[r.tipe]}
                 </Badge>
@@ -33,8 +44,8 @@ export function TodayList({ rows, title }: { rows: TodayRow[]; title: string }) 
                   </span>
                 </span>
                 <span className="font-mono text-sm font-bold">
-                  {r.tipe === "masuk" ? "+" : "−"}
-                  {num(r.jumlah)} {r.satuan}
+                  {r.tipe === "masuk" || (r.tipe === "opname" && r.jumlah > 0) ? "+" : "−"}
+                  {num(Math.abs(r.jumlah))} {r.satuan}
                 </span>
               </button>
             </li>

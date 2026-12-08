@@ -8,6 +8,8 @@ All screens: Bahasa Indonesia, 360–430px first, touch targets ≥ 44px, input 
 - Staf: floating bottom navbar Stok (`/stok/<own>`) · Catat (centre, round primary button that
   opens the Catat Drawer). No other items yet.
 - Admin: Stok · Barang · Catat (centre button) · User.
+- Later: Beranda was added first for both roles, and feature 004 adds Opname for staf (see
+  `specs/004-stock-opname/contracts/ui.md`).
 - Main content keeps bottom padding so nothing hides under the navbar.
 
 ## Stok page `/stok/[lokasi]` (FR-013–FR-016, FR-020)

@@ -81,7 +81,7 @@ opname bisa disimpan.
    terbuka dengan 12 hitungan itu.
 2. **Given** sudah ada draf aktif untuk Bar, **When** pengguna lain membuka Opname Bar, **Then** ia
    diarahkan ke draf yang sama, bukan membuat draf kedua, dan boleh melanjutkan serta menyimpannya.
-3. **Given** draf aktif, **When** pembuatnya (atau admin) memilih "Buang draf" dan mengonfirmasi,
+3. **Given** draf aktif, **When** pemulainya (atau admin) memilih "Buang draf" dan mengonfirmasi,
    **Then** draf hilang tanpa mengubah stok, dan opname baru bisa dimulai.
 
 ---
@@ -190,7 +190,8 @@ sampai di draf tepat satu kali.
   duplikat). Simpan opname MUST hanya tersedia saat online dan semua hitungan sudah terkirim.
 - **FR-014**: Pergerakan opname MUST ikut dalam perhitungan stok terkini seperti tipe lain dan
   tampil di "Catatan hari ini" sebagai Opname dengan selisihnya, tanpa opsi ubah/hapus.
-- **FR-015**: Menu Opname MUST bisa dibuka dari navbar dan Beranda; jika ada draf aktif, Beranda
+- **FR-015**: Menu Opname MUST bisa dibuka dari navbar staf dan, untuk admin, dari halaman Stok dan
+  Beranda; jika ada draf aktif, Beranda
   menampilkan "Lanjutkan opname" dengan jumlah barang yang sudah dihitung.
 - **FR-016**: Semua teks dalam Bahasa Indonesia, angka memakai koma desimal.
 - **FR-017**: Setiap barang yang sudah dihitung di draf MUST menampilkan siapa yang terakhir
@@ -210,8 +211,9 @@ sampai di draf tepat satu kali.
 
 ### Measurable Outcomes
 
-- **SC-001**: Setelah opname disimpan, stok terkini setiap barang yang dihitung sama persis dengan
-  jumlah fisik yang diisi, dibuktikan dengan test otomatis.
+- **SC-001**: Setelah opname disimpan, stok terkini setiap barang yang dihitung sama dengan jumlah
+  fisik yang diisi ditambah pergerakan yang tercatat sesudah barang itu dihitung (sama persis jika
+  tidak ada), dibuktikan dengan test otomatis.
 - **SC-002**: Barang yang tidak diisi tidak berubah stoknya setelah opname disimpan, dibuktikan
   dengan test otomatis.
 - **SC-003**: Staf menyelesaikan opname 30 barang dalam < 10 menit (diukur dari membuka Opname

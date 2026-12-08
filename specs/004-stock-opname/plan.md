@@ -48,7 +48,7 @@ navbar item for staff, 1 line on Stok and Beranda
 
 | Principle | Status | How |
 |-----------|--------|-----|
-| I. Data auditable | Pass | Stock stays `sum(qty)`; opname adds movements, never overwrites. Sessions keep starter, start, saver, save time; counts keep who/when/pembanding/selisih. Discard is a status (`discarded`), not a delete; a cleared count keeps its row with `fisik = null`. Opname movements cannot be edited or deleted (`opname_locked`). |
+| I. Data auditable | Pass | Stock stays `sum(qty)`; opname adds movements, never overwrites. Sessions keep starter, start, saver, save time; counts keep who/when/pembanding/selisih. Discard is a status (`discarded`), not a delete; draft counts are working data (last write wins, R4) — stock data is created only at save and is then immutable; a cleared count keeps its row with `fisik = null`. Opname movements cannot be edited or deleted (`opname_locked`). |
 | II. Access on server | Pass | RLS select by `app.can_access_location`; no write policies; four `security definer` functions check location, draft status and discard ownership; tests call the database directly (contracts/database.md). |
 | III. Mobile-first | Pass | One large decimal input per row (48px, 16px+ text), next-row keyboard flow, search and "Belum dihitung" filter, sticky Ringkasan/Simpan bar (contracts/ui.md). |
 | IV. Weak connection | Pass | Counts queue in `localStorage` and resend on `online`, on focus and every 20 s; rows show "belum terkirim"; the page reopens offline through the service worker; Simpan needs online and an empty queue (spec Q3). This also starts paying down feature 003's recorded deviation (Catat queue stays out of scope). |

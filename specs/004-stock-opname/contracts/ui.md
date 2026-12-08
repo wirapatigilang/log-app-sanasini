@@ -32,7 +32,8 @@ All text Indonesian; numbers with comma decimals (`num()`); 390px first.
 - Buttons: "Kembali" (keeps everything) and "Simpan opname". Simpan disabled with "Sambungkan
   internet untuk menyimpan" when offline, or "Menunggu {q} hitungan terkirim" when the queue is not
   empty.
-- After save: "Opname tersimpan · {m} barang disesuaikan", then go to `/stok/<lokasi>`.
+- After save the server redirects to `/stok/<lokasi>?opname={m}`, which shows "Opname tersimpan ·
+  {m} barang disesuaikan" (redirecting instead of refreshing avoids starting a new draft).
 - "Buang draf" (only starter or admin) → confirm "Buang draf opname? Hitungan akan hilang." →
   back to Stok.
 
@@ -51,7 +52,8 @@ All text Indonesian; numbers with comma decimals (`num()`); 390px first.
 ## Stok page and Beranda
 
 - Stok page under the header: "Opname terakhir {hari ini|kemarin|tanggal} {jam} · {nama}" or
-  "Belum pernah opname", plus link "Mulai opname" / "Lanjutkan opname ({n} dihitung)".
+  "Belum pernah opname", plus link "Mulai opname" / "Lanjutkan opname ({n} dihitung)" (an empty
+  draft counts as "Mulai opname"; opening the page resumes it).
 - Today's list shows opname rows as badge "Opname" with signed selisih; tapping them does nothing
   (no edit).
 - Staff Beranda: the Stok card's bottom line is the same "Opname terakhir …" text; when a draft

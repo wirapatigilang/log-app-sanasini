@@ -14,3 +14,16 @@ const hm = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit"
 
 /** "09.12" in WIB. */
 export const timeWib = (iso: string) => hm.format(new Date(iso));
+
+const short = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+
+/** "Opname terakhir hari ini 10.15 · Rina" / "kemarin" / "Sen, 30 Nov", or "Belum pernah opname". */
+export function lastOpnameText(savedAt: string | null | undefined, nama: string | null | undefined) {
+  if (!savedAt) return "Belum pernah opname";
+  const day = ymd.format(new Date(savedAt));
+  const when =
+    day === ymd.format(new Date()) ? "hari ini"
+    : day === ymd.format(new Date(Date.now() - 86_400_000)) ? "kemarin"
+    : short.format(new Date(savedAt));
+  return `Opname terakhir ${when} ${timeWib(savedAt)}${nama ? ` · ${nama}` : ""}`;
+}

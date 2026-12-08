@@ -19,6 +19,16 @@ export async function teardown() {
   const moveIds = moves.map((m) => m.id);
   check(await db.from("stock_movement_changes").delete().in("movement_id", moveIds));
   check(await db.from("stock_movements").delete().in("id", moveIds));
+
+  // Opname sessions the tests touched: counts on test items, test users' sessions, empty discarded drafts.
+  const counted = (await db.from("opname_counts").select("session_id").in("item_id", itemIds)).data ?? [];
+  const byUser = (await db.from("opname_sessions").select("id").in("started_by", userIds)).data ?? [];
+  const all = (await db.from("opname_sessions").select("id, status, opname_counts(item_id)")).data ?? [];
+  const empty = all.filter((s) => s.status === "discarded" && s.opname_counts.length === 0);
+  const sessionIds = [...new Set([...counted.map((c) => c.session_id), ...[...byUser, ...empty].map((s) => s.id)])];
+  check(await db.from("stock_movements").delete().in("opname_session_id", sessionIds));
+  check(await db.from("opname_counts").delete().or(`session_id.in.(${sessionIds}),item_id.in.(${itemIds})`));
+  check(await db.from("opname_sessions").delete().in("id", sessionIds));
   check(await db.from("item_changes").delete().in("item_id", itemIds));
   check(await db.from("item_locations").delete().in("item_id", itemIds));
   check(await db.from("items").delete().in("id", itemIds));
