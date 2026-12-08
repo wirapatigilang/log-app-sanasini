@@ -28,3 +28,25 @@ identities as (
 insert into public.profiles (id, nama, email, role, location_id)
 select u.id, u.nama, u.email, u.role, u.location_id
 from users u join identities i on i.user_id = u.id;
+
+-- Sample items for local development (feature 002). Admin is the creator of all of them.
+insert into public.items (id, nama, kategori, satuan, active, created_by) values
+  ('00000000-0000-0000-0000-0000000e0001'::uuid, 'Gula pasir', 'Bahan kering', 'kg', true, '00000000-0000-0000-0000-00000000a001'),
+  ('00000000-0000-0000-0000-0000000e0002'::uuid, 'Susu UHT', 'Dairy', 'L', true, '00000000-0000-0000-0000-00000000a001'),
+  ('00000000-0000-0000-0000-0000000e0003'::uuid, 'Biji kopi arabika', 'Kopi', 'g', true, '00000000-0000-0000-0000-00000000a001'),
+  ('00000000-0000-0000-0000-0000000e0004'::uuid, 'Ayam fillet', 'Protein', 'kg', true, '00000000-0000-0000-0000-00000000a001'),
+  ('00000000-0000-0000-0000-0000000e0005'::uuid, 'Bawang merah', 'Sayur', 'kg', true, '00000000-0000-0000-0000-00000000a001'),
+  ('00000000-0000-0000-0000-0000000e0006'::uuid, 'Sirup vanilla', 'Sirup', 'btl', true, '00000000-0000-0000-0000-00000000a001'),
+  ('00000000-0000-0000-0000-0000000e0007'::uuid, 'Santan instan', 'Bahan kering', 'pak', false, '00000000-0000-0000-0000-00000000a001');
+
+-- One row per item per location it is used in, with a par level per location (e0001 is in both
+-- with different par levels; e0002/e0003/e0006 bar-only; e0004/e0005/e0007 kitchen-only).
+insert into public.item_locations (item_id, location_id, par_level, active) values
+  ('00000000-0000-0000-0000-0000000e0001', 'bar', 2, true),
+  ('00000000-0000-0000-0000-0000000e0001', 'kitchen', 5, true),
+  ('00000000-0000-0000-0000-0000000e0002', 'bar', 6, true),
+  ('00000000-0000-0000-0000-0000000e0003', 'bar', 500, true),
+  ('00000000-0000-0000-0000-0000000e0004', 'kitchen', 4, true),
+  ('00000000-0000-0000-0000-0000000e0005', 'kitchen', 3, true),
+  ('00000000-0000-0000-0000-0000000e0006', 'bar', 2, true),
+  ('00000000-0000-0000-0000-0000000e0007', 'kitchen', 2, true);

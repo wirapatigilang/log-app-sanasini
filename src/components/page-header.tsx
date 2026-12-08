@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { signOut } from "@/app/login/actions";
 
@@ -26,8 +25,6 @@ export async function PageHeader({ title, subtitle }: { title: string; subtitle?
         </summary>
         <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl bg-card p-1 shadow-[0_8px_24px_-4px_rgb(0_0_0/0.1),0_2px_6px_rgb(0_0_0/0.05)]">
           <p className="truncate px-3 py-2 text-xs font-medium text-muted-foreground">{user.nama}</p>
-          <Link href="/" className={menuItem}>Stok</Link>
-          {user.role === "admin" && <Link href="/admin/users" className={menuItem}>Kelola user</Link>}
           <form action={signOut}>
             <button type="submit" className={menuItem}>Keluar</button>
           </form>

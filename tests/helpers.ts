@@ -18,8 +18,7 @@ export async function signIn(email: string, password = PASSWORD): Promise<Supaba
   return client;
 }
 
-// shortcut: test users stay in the database (tests/teardown.ts deactivates test admins);
-// `npx supabase db reset` clears them all locally.
+// Test users and "Test item …" rows are removed after the run by tests/teardown.ts.
 export async function createTestUser(role: "admin" | "staf", location: "bar" | "kitchen" | null = null) {
   const admin = serviceClient();
   const email = `test-${crypto.randomUUID()}@sanasini.test`;

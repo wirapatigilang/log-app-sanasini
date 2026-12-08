@@ -20,11 +20,13 @@ input text ≥ 16px, no hover-only interactions (Constitution III).
   component sizes (input 48px, primary button 52px) come from the Figma Design System page.
 - Every `(app)` page starts with `src/components/page-header.tsx`: Space Mono title, subtitle
   (stock pages: WIB date from `src/lib/date.ts` · location), and a 44px avatar with the user's
-  initials. Tapping the avatar opens the account menu: Stok, Kelola user (admin only), Keluar.
+  initials. Tapping the avatar opens the account menu: the user's name and Keluar only.
   This replaces the earlier header with the name, a "User" link and a Keluar button.
 - `/login` shows `public/brand-mark.svg` and the "SANA SINI / Log Stok Harian" wordmark above
   the form card.
-- Bottom nav, alert banner, search and stock rows from the mockup belong to later features.
+- Bottom nav, alert banner, search and stock rows from the mockup belong to later features; the
+  admin bottom navbar and stock rows are now defined in
+  [specs/002-item-master-par/contracts/ui.md](../../002-item-master-par/contracts/ui.md).
 
 Any signed-in request where the DAL finds no valid profile (inactive or revoked session) signs
 out and redirects to `/login`. Staf on `/admin/*` → redirect to `/stok/<own location>`.
