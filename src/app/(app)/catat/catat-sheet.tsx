@@ -31,7 +31,7 @@ export type EditableMovement = {
   catatan: string | null;
 };
 
-type Ctx = { open: () => void; edit: (m: EditableMovement) => void };
+type Ctx = { open: (tipe?: Tipe) => void; edit: (m: EditableMovement) => void };
 const CatatContext = createContext<Ctx>({ open: () => {}, edit: () => {} });
 export const useCatat = () => useContext(CatatContext);
 
@@ -61,6 +61,7 @@ export function CatatProvider({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<EditableMovement | null>(null);
+  const [startTipe, setStartTipe] = useState<Tipe>("keluar");
   const [seq, setSeq] = useState(0); // remounts the form so each opening starts fresh
 
   // Admin's default location is the Stok tab that is open.
@@ -68,8 +69,9 @@ export function CatatProvider({
   const defaultLocation = ownLocation ?? fromPath ?? "bar";
 
   const ctx: Ctx = {
-    open: () => {
+    open: (tipe = "keluar") => {
       setEditing(null);
+      setStartTipe(tipe);
       setSeq((s) => s + 1);
       setOpen(true);
     },
@@ -95,6 +97,7 @@ export function CatatProvider({
             key={seq}
             isAdmin={isAdmin}
             defaultLocation={defaultLocation}
+            startTipe={startTipe}
             editing={editing}
             onDone={() => setOpen(false)}
           />
@@ -107,16 +110,18 @@ export function CatatProvider({
 function CatatForm({
   isAdmin,
   defaultLocation,
+  startTipe,
   editing,
   onDone,
 }: {
   isAdmin: boolean;
   defaultLocation: string;
+  startTipe: Tipe;
   editing: EditableMovement | null;
   onDone: () => void;
 }) {
   const [location, setLocation] = useState(editing?.location_id ?? defaultLocation);
-  const [tipe, setTipe] = useState<Tipe>(editing?.tipe ?? "keluar");
+  const [tipe, setTipe] = useState<Tipe>(editing?.tipe ?? startTipe);
   const [items, setItems] = useState<CatatItem[] | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [query, setQuery] = useState("");

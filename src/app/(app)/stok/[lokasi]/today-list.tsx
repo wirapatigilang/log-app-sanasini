@@ -13,7 +13,7 @@ export function TodayList({ rows, title }: { rows: TodayRow[]; title: string }) 
   const { edit } = useCatat();
   return (
     <section className="flex flex-col gap-2 pt-2">
-      <h2 className="font-mono text-[17px] font-bold">{title}</h2>
+      <h2 className="font-heading text-[17px] font-bold tracking-[-0.01em]">{title}</h2>
       {rows.length === 0 ? (
         <p className="rounded-2xl bg-card px-4 py-6 text-center text-sm text-muted-foreground">Belum ada catatan hari ini</p>
       ) : (
