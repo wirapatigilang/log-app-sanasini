@@ -39,15 +39,23 @@ async function call(fn: string, args: Record<string, unknown>): Promise<CatatRes
   return { ok: true, stok: Number(data) };
 }
 
-export async function listCatatItems(location: string): Promise<CatatItem[]> {
-  await getCurrentUser();
+/** Items of a location plus the ids of the caller's 5 most recently recorded items there. */
+export async function listCatatItems(location: string): Promise<{ items: CatatItem[]; recent: string[] }> {
+  const user = await getCurrentUser();
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("current_stock")
-    .select("item_id, nama, satuan, stok")
-    .eq("location_id", location)
-    .order("nama");
-  return data ?? [];
+  const [{ data: items }, { data: moves }] = await Promise.all([
+    supabase.from("current_stock").select("item_id, nama, satuan, stok").eq("location_id", location).order("nama"),
+    supabase
+      .from("stock_movements")
+      .select("item_id")
+      .eq("location_id", location)
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(30), // shortcut: last 30 entries may hold fewer than 5 distinct items, fine for a hint list
+  ]);
+  const recent = [...new Set((moves ?? []).map((m) => m.item_id))].slice(0, 5);
+  return { items: items ?? [], recent };
 }
 
 type Fields = { tipe: Tipe; jumlah: string; catatan: string; allowNegative: boolean };

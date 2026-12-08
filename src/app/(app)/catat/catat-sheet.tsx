@@ -2,7 +2,7 @@
 
 import { createContext, startTransition, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Minus, Plus, X } from "lucide-react";
+import { ChevronRight, Minus, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -118,6 +118,7 @@ function CatatForm({
   const [location, setLocation] = useState(editing?.location_id ?? defaultLocation);
   const [tipe, setTipe] = useState<Tipe>(editing?.tipe ?? "keluar");
   const [items, setItems] = useState<CatatItem[] | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [item, setItem] = useState<CatatItem | null>(null);
   const [jumlah, setJumlah] = useState(editing ? toInput(editing.jumlah) : "");
@@ -129,7 +130,11 @@ function CatatForm({
   useEffect(() => {
     if (editing) return;
     let live = true;
-    listCatatItems(location).then((rows) => live && setItems(rows));
+    listCatatItems(location).then((r) => {
+      if (!live) return;
+      setItems(r.items);
+      setRecent(r.recent);
+    });
     return () => {
       live = false;
     };
@@ -166,6 +171,7 @@ function CatatForm({
       (r) => {
         setResult({ saved: `Tersimpan · stok ${picked!.nama} sekarang ${num(r.stok!)} ${picked!.satuan}` });
         setItems((rows) => rows?.map((x) => (x.item_id === picked!.item_id ? { ...x, stok: r.stok! } : x)) ?? null);
+        setRecent((ids) => [picked!.item_id, ...ids.filter((id) => id !== picked!.item_id)].slice(0, 5));
         setItem(null);
         setQuery("");
         setJumlah("");
@@ -174,7 +180,11 @@ function CatatForm({
     );
   }
 
-  const filtered = items?.filter((x) => x.nama.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
+  // Empty search shows only recently recorded items (if any) so a long catalogue stays out of the way.
+  const q = query.trim().toLowerCase();
+  const recentItems = recent.map((id) => items?.find((x) => x.item_id === id)).filter((x) => x !== undefined);
+  const showRecent = !q && recentItems.length > 0;
+  const filtered = showRecent ? recentItems : (items?.filter((x) => x.nama.toLowerCase().includes(q)) ?? []);
 
   return (
     <form
@@ -251,7 +261,12 @@ function CatatForm({
               onChange={(e) => setQuery(e.target.value)}
               autoComplete="off"
             />
-            <ul className="max-h-56 divide-y overflow-y-auto rounded-xl border">
+            {items !== null && (
+              <p className="text-xs font-medium text-muted-foreground">
+                {showRecent ? "Terakhir dicatat · ketik untuk cari barang lain" : q ? "Hasil pencarian" : "Semua barang"}
+              </p>
+            )}
+            <ul className="max-h-64 divide-y overflow-y-auto rounded-xl border bg-card">
               {items === null ? (
                 <li className="px-3 py-3 text-sm text-muted-foreground">Memuat…</li>
               ) : filtered.length === 0 ? (
@@ -265,12 +280,15 @@ function CatatForm({
                         setItem(x);
                         setResult({});
                       }}
-                      className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left"
+                      className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted active:bg-muted"
                     >
-                      <span className="font-medium">{x.nama}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {num(x.stok)} {x.satuan}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{x.nama}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          Stok {num(x.stok)} {x.satuan}
+                        </span>
                       </span>
+                      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                     </button>
                   </li>
                 ))
