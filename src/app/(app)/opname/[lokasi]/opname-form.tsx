@@ -1,15 +1,16 @@
 "use client";
 
 import { startTransition, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CloudOff, X } from "lucide-react";
+import { CloudOff, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { timeWib } from "@/lib/date";
 import { num } from "@/lib/number";
 import { cn } from "cn";
 import { discardOpname, saveOpname, setCount } from "./actions";
-import { enqueue, flush, pending } from "./queue";
+import { enqueue, flush, pending } from "@/lib/queue";
 
 export type OpnameRow = {
   itemId: string;
@@ -31,6 +32,7 @@ const parse = (s: string): number | null | undefined => {
   return AMOUNT_RE.test(t) && Number(t.replace(",", ".")) <= 9999999 ? Number(t.replace(",", ".")) : undefined;
 };
 const toInput = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
+type Count = { fisik: number | null; stokSeen: number | null };
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener("online", cb);
   window.addEventListener("offline", cb);
@@ -67,6 +69,7 @@ export function OpnameForm({
   const [message, setMessage] = useState<{ error?: string }>({});
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const queueKey = `opname-queue:${sessionId}`;
 
   const patch = (itemId: string, p: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.itemId === itemId ? { ...r, ...p } : r)));
@@ -75,13 +78,13 @@ export function OpnameForm({
     if (!restored.current) {
       // Show counts that never reached the server (typed before a reload or while offline).
       restored.current = true;
-      const waiting = pending(localStorage, sessionId);
+      const waiting = pending<Count>(localStorage, queueKey);
       setRows((rs) => rs.map((r) => (r.itemId in waiting ? { ...r, input: toInput(waiting[r.itemId].fisik) } : r)));
     }
-    const left = await flush(localStorage, sessionId, async (e) => {
-      const r = await setCount({ sessionId, ...e }); // throws when offline: entry stays queued
+    const left = await flush<Count>(localStorage, queueKey, async (itemId, e) => {
+      const r = await setCount({ sessionId, itemId, ...e }); // throws when offline: entry stays queued
       if (r.ok) {
-        patch(e.itemId, {
+        patch(itemId, {
           pembanding: r.data ?? null,
           fisik: e.fisik,
           countedBy: e.fisik === null ? null : me,
@@ -89,12 +92,12 @@ export function OpnameForm({
           error: undefined,
         });
       } else {
-        patch(e.itemId, { error: r.error });
+        patch(itemId, { error: r.error });
       }
     });
-    setQueued(Object.keys(pending(localStorage, sessionId)));
+    setQueued(Object.keys(pending(localStorage, queueKey)));
     return left;
-  }, [sessionId, me]);
+  }, [sessionId, queueKey, me]);
 
   // Keep retrying queued counts while the page is open.
   useEffect(() => {
@@ -119,8 +122,9 @@ export function OpnameForm({
     }
     patch(row.itemId, { error: undefined });
     if (fisik === row.fisik && !queued.includes(row.itemId)) return;
-    enqueue(localStorage, sessionId, { itemId: row.itemId, fisik, stokSeen: row.stok, offline: !navigator.onLine });
-    setQueued(Object.keys(pending(localStorage, sessionId)));
+    // The shown stock is sent only for counts entered offline; online counts use the server stock.
+    enqueue<Count>(localStorage, queueKey, row.itemId, { fisik, stokSeen: navigator.onLine ? null : row.stok });
+    setQueued(Object.keys(pending(localStorage, queueKey)));
     void sync();
   }
 
@@ -149,7 +153,7 @@ export function OpnameForm({
     setPendingAction(true);
     startTransition(async () => {
       try {
-        localStorage.removeItem(`opname-queue:${sessionId}`);
+        localStorage.removeItem(queueKey);
         const r = await discardOpname(sessionId, location);
         if (r?.error) setMessage({ error: r.error });
       } catch {
@@ -169,17 +173,21 @@ export function OpnameForm({
   return (
     <>
       {!online && (
-        <p role="status" className="flex items-center gap-2 rounded-2xl bg-primary-subtle px-4 py-3 text-sm font-semibold">
-          <CloudOff className="size-5 shrink-0 text-primary" aria-hidden />
+        <p role="status" className="flex items-center gap-2 rounded-2xl bg-teal-subtle px-4 py-3 text-sm font-semibold text-teal-dark">
+          <CloudOff className="size-5 shrink-0" aria-hidden />
           Offline · hitungan disimpan di HP dan dikirim otomatis
         </p>
       )}
 
       {step === "count" ? (
         <>
-          <p className="text-sm font-medium text-muted-foreground">
-            {counted.length} dari {rows.length} barang dihitung
-          </p>
+          <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
+            <p className="font-semibold">
+              {counted.length} dari {rows.length} dihitung
+            </p>
+            <Progress value={rows.length ? counted.length / rows.length : 0} label="Progres opname" />
+            <p className="text-sm text-muted-foreground">Isi jumlah fisik di rak. Kosongkan barang yang tidak dihitung.</p>
+          </section>
           <div className="flex gap-2">
             {[
               { label: "Semua", value: false },
@@ -191,22 +199,31 @@ export function OpnameForm({
                 aria-pressed={onlyOpen === c.value}
                 onClick={() => setOnlyOpen(c.value)}
                 className={cn(
-                  "min-h-11 rounded-full border px-4 text-sm font-semibold",
-                  onlyOpen === c.value ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+                  "min-h-10 rounded-lg border px-3 text-sm font-semibold",
+                  onlyOpen === c.value ? "border-transparent bg-teal-subtle text-teal-dark" : "bg-card",
                 )}
               >
                 {c.label}
               </button>
             ))}
           </div>
-          <Input placeholder="Cari barang…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Cari barang" />
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              placeholder="Cari barang untuk dihitung"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Cari barang"
+              className="pl-11"
+            />
+          </div>
 
           {shown.length === 0 ? (
-            <p className="rounded-2xl bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="rounded-2xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
               {rows.length === 0 ? "Belum ada barang" : "Barang tidak ditemukan"}
             </p>
           ) : (
-            <ul className="divide-y overflow-hidden rounded-2xl bg-card">
+            <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
               {shown.map((r, i) => {
                 const value = parse(r.input);
                 const isQueued = queued.includes(r.itemId);
@@ -215,8 +232,15 @@ export function OpnameForm({
                     <div className="flex items-center gap-3">
                       <label htmlFor={`fisik-${r.itemId}`} className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{r.nama}</span>
-                        <span className="block text-xs font-medium text-muted-foreground">
+                        <span
+                          className={cn(
+                            "block text-sm",
+                            typeof value === "number" && diffOf(r) !== 0 ? "text-primary-dark" : "text-muted-foreground",
+                          )}
+                        >
                           Sistem {num(r.stok)} {r.satuan}
+                          {typeof value === "number" &&
+                            (diffOf(r) === 0 ? ", tidak berubah" : `, selisih ${signed(diffOf(r))} ${r.satuan}`)}
                         </span>
                       </label>
                       <Input
@@ -226,7 +250,7 @@ export function OpnameForm({
                         }}
                         inputMode="decimal"
                         enterKeyHint="next"
-                        placeholder="—"
+                        placeholder="Fisik"
                         autoComplete="off"
                         value={r.input}
                         onChange={(e) => patch(r.itemId, { input: e.target.value })}
@@ -239,7 +263,10 @@ export function OpnameForm({
                           else e.currentTarget.blur();
                         }}
                         aria-invalid={Boolean(r.error)}
-                        className="h-12 w-28 text-center font-mono text-lg font-bold"
+                        className={cn(
+                          "h-11 w-24 text-center text-lg font-semibold",
+                          value === null ? "border-transparent bg-muted" : "border-2 border-teal",
+                        )}
                       />
                       <button
                         type="button"
@@ -266,10 +293,7 @@ export function OpnameForm({
                               ? "belum terkirim"
                               : r.countedBy && r.countedAt && `diisi ${r.countedBy} · ${timeWib(r.countedAt)}`}
                           </span>
-                          <span className="font-mono font-bold text-foreground">
-                            {signed(diffOf(r))}
-                            {diffOf(r) !== 0 && ` ${r.satuan}`}
-                          </span>
+
                         </p>
                       )
                     )}
@@ -290,7 +314,7 @@ export function OpnameForm({
             </p>
           )}
           <div className="h-16" aria-hidden />
-          <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-30 mx-auto w-full max-w-md px-4">
+          <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 mx-auto w-full max-w-md px-4">
             <Button
               type="button"
               size="lg"
@@ -301,18 +325,18 @@ export function OpnameForm({
                 setStep("summary");
               }}
             >
-              {counted.length === 0 ? "Belum ada barang yang dihitung" : "Ringkasan"}
+              {counted.length === 0 ? "Belum ada barang yang dihitung" : `Ringkasan (${counted.length} barang)`}
             </Button>
           </div>
         </>
       ) : (
         <section className="flex flex-col gap-4">
-          <h2 className="font-heading text-xl font-bold tracking-[-0.015em]">Ringkasan</h2>
+          <h2 className="text-xl font-semibold">Ringkasan</h2>
           <p className="text-sm font-medium">
             {counted.length} dihitung · {changed.length} selisih · {rows.length - counted.length} tidak dihitung
           </p>
           {changed.length > 0 && (
-            <ul className="divide-y overflow-hidden rounded-2xl bg-card">
+            <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
               {changed.map((r) => (
                 <li key={r.itemId} className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="min-w-0">
@@ -322,7 +346,7 @@ export function OpnameForm({
                       {r.satuan}
                     </span>
                   </span>
-                  <span className="font-mono text-sm font-bold">
+                  <span className="text-sm font-semibold tabular-nums">
                     {signed(diffOf(r))} {r.satuan}
                   </span>
                 </li>

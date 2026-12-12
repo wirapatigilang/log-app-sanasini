@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ChevronRight, Plus, Search } from "lucide-react";
+import { fabClassName } from "@/components/fab";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ItemForm, type ItemForForm } from "./item-form";
@@ -25,7 +24,7 @@ function parSummary(item: ItemRow) {
     .filter((p) => p.active)
     .sort((a, b) => a.location_id.localeCompare(b.location_id))
     .map((p) => `${LOCATION_LABEL[p.location_id] ?? p.location_id} ${fmt(p.par_level)}`)
-    .join(" · ");
+    .join(" dan ");
 }
 
 function toForm(item: ItemRow): ItemForForm {
@@ -100,19 +99,23 @@ export function ItemList({ items, categories }: { items: ItemRow[]; categories: 
 
   return (
     <>
-      <Button onClick={openNew}>
-        <Plus aria-hidden />
-        Tambah barang
-      </Button>
+      <button type="button" onClick={openNew} className={fabClassName}>
+        <Plus className="size-6" aria-hidden />
+        Barang
+      </button>
 
       {items.length > 0 && (
         <div className="flex flex-col gap-2">
-          <Input
-            placeholder="Cari barang…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Cari barang"
-          />
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              placeholder="Cari nama barang"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Cari barang"
+              className="pl-11"
+            />
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <Filter
               label="Filter kategori"
@@ -145,15 +148,15 @@ export function ItemList({ items, categories }: { items: ItemRow[]; categories: 
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-2xl bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-2xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
           Belum ada barang
         </p>
       ) : filtered.length === 0 ? (
-        <p className="rounded-2xl bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-2xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
           Barang tidak ditemukan
         </p>
       ) : (
-        <ul className="divide-y overflow-hidden rounded-2xl bg-card">
+        <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
           {filtered.map((item) => {
             const par = parSummary(item);
             return (
@@ -165,12 +168,15 @@ export function ItemList({ items, categories }: { items: ItemRow[]; categories: 
                 >
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{item.nama}</p>
-                    <p className="truncate text-xs font-medium text-muted-foreground">
-                      {item.kategori} · {item.satuan}
-                      {par && ` · par ${par}`}
+                    <p className="truncate text-sm text-muted-foreground">
+                      {item.kategori}, {item.satuan}
+                      {par && `, par ${par}`}
                     </p>
                   </div>
-                  {!item.active && <Badge variant="outline">Nonaktif</Badge>}
+                  <span className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground">
+                    {item.active ? "Aktif" : "Nonaktif"}
+                    <ChevronRight className="size-5" aria-hidden />
+                  </span>
                 </button>
               </li>
             );

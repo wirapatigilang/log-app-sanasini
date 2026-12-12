@@ -2,7 +2,7 @@
 
 import { createContext, startTransition, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Minus, Plus, X } from "lucide-react";
+import { ChevronRight, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,7 +88,7 @@ export function CatatProvider({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom">
           <SheetHeader>
-            <SheetTitle>{editing ? "Ubah catatan" : "Catat stok"}</SheetTitle>
+            <SheetTitle>{editing ? "Ubah catatan" : `Catat stok ${LOCATIONS.find((l) => l.id === defaultLocation)?.label ?? ""}`}</SheetTitle>
             <SheetDescription className="sr-only">
               {editing ? "Ubah atau hapus catatan" : "Catat barang masuk, keluar, atau waste"}
             </SheetDescription>
@@ -224,7 +224,7 @@ function CatatForm({
         </div>
       )}
 
-      <div role="group" aria-label="Tipe" className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+      <div role="group" aria-label="Tipe" className="grid grid-cols-3 gap-1 rounded-[10px] bg-muted p-1">
         {TIPE.map((t) => (
           <button
             key={t.id}
@@ -244,16 +244,23 @@ function CatatForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor="catat-barang">Barang</Label>
         {editing || item ? (
-          <div className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-primary-subtle px-3">
-            <span className="font-semibold">{nama}</span>
+          <div className="flex min-h-16 items-center justify-between gap-2 rounded-[10px] border-2 border-teal bg-card pl-4">
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{nama}</span>
+              {item && (
+                <span className="block text-sm text-muted-foreground">
+                  Stok sekarang {num(item.stok)} {item.satuan}
+                </span>
+              )}
+            </span>
             {item && (
               <button
                 type="button"
                 onClick={() => setItem(null)}
-                className="flex size-11 items-center justify-center text-muted-foreground"
+                className="flex min-h-11 items-center px-4 text-sm font-semibold text-teal-dark"
                 aria-label="Ganti barang"
               >
-                <X className="size-4" aria-hidden />
+                Ganti
               </button>
             )}
           </div>
@@ -271,7 +278,7 @@ function CatatForm({
                 {showRecent ? "Terakhir dicatat · ketik untuk cari barang lain" : q ? "Hasil pencarian" : "Semua barang"}
               </p>
             )}
-            <ul className="max-h-64 divide-y overflow-y-auto rounded-xl border bg-card">
+            <ul className="max-h-64 divide-y overflow-y-auto rounded-[10px] border bg-card">
               {items === null ? (
                 <li className="px-3 py-3 text-sm text-muted-foreground">Memuat…</li>
               ) : filtered.length === 0 ? (
@@ -310,7 +317,7 @@ function CatatForm({
             type="button"
             variant="outline"
             size="icon"
-            className="size-11"
+            className="size-12 border-input text-foreground hover:bg-muted"
             aria-label="Kurangi"
             onClick={() => setJumlah((j) => toInput(Math.max(toNumber(j) - 1, 0)))}
           >
@@ -322,28 +329,28 @@ function CatatForm({
             placeholder="0"
             value={jumlah}
             onChange={(e) => setJumlah(e.target.value)}
-            className="text-center"
+            className="text-center text-2xl font-light"
           />
           <Button
             type="button"
             variant="outline"
             size="icon"
-            className="size-11"
+            className="size-12 border-input text-foreground hover:bg-muted"
             aria-label="Tambah"
             onClick={() => setJumlah((j) => toInput(toNumber(j) + 1))}
           >
             <Plus aria-hidden />
           </Button>
         </div>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="flex gap-2">
           {QUICK.map((q) => (
             <button
               key={q}
               type="button"
               onClick={() => setJumlah(q)}
               className={cn(
-                "min-h-11 rounded-full border text-sm font-semibold",
-                jumlah === q ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+                "min-h-10 rounded-lg border px-3 text-sm font-semibold",
+                jumlah === q ? "border-transparent bg-teal-subtle text-teal-dark" : "bg-card",
               )}
             >
               {q}
@@ -358,7 +365,7 @@ function CatatForm({
       </div>
 
       {result.negative !== undefined && (
-        <div role="alert" className="flex flex-col gap-3 rounded-xl bg-primary-subtle p-3">
+        <div role="alert" className="flex flex-col gap-3 rounded-[10px] bg-primary-subtle p-3">
           <p className="text-sm font-medium">
             Stok {nama} jadi {num(result.negative)} {satuan}, cek lagi.
           </p>
@@ -378,13 +385,13 @@ function CatatForm({
         </p>
       )}
       {result.saved && (
-        <p role="status" className="text-sm font-semibold text-primary">
+        <p role="status" className="text-sm font-semibold text-teal-dark">
           {result.saved}
         </p>
       )}
 
       <Button type="submit" size="lg" disabled={pending || result.negative !== undefined}>
-        {editing ? "Simpan perubahan" : "Simpan"}
+        {editing ? "Simpan perubahan" : `Simpan ${tipe}${toNumber(jumlah) > 0 ? ` ${jumlah} ${satuan}` : ""}`}
       </Button>
       {editing && (
         <Button

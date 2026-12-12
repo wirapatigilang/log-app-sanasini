@@ -1,5 +1,5 @@
-// Lets the opname page reopen without signal (feature 004, research R7). Two rules only:
-// network-first for /opname/ pages, cache-first for hashed static assets. Everything else is untouched.
+// Lets the opname and daftar belanja pages reopen without signal (features 004/005). Two rules only:
+// network-first for /opname/ and /belanja pages, cache-first for hashed static assets. Everything else is untouched.
 // shortcut: a cached opname page from an older deploy may call server actions that no longer exist;
 // counts then stay queued until the page is reloaded online. Version the cache names if deploys become frequent.
 const PAGES = "opname-pages";
@@ -14,7 +14,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === "navigate" && url.pathname.startsWith("/opname/")) {
+  if (req.mode === "navigate" && (url.pathname.startsWith("/opname/") || url.pathname.startsWith("/belanja"))) {
     event.respondWith(
       fetch(req)
         .then((res) => {

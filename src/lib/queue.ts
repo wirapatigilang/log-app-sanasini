@@ -1,38 +1,33 @@
-// Counts waiting to reach the server, kept on the phone so they survive reloads and lost signal.
-// Resending is safe: the server upserts one count per item (research R4).
+// Changes waiting to reach the server, kept on the phone so they survive reloads and lost signal.
+// One entry per id (the last change wins); resending is safe because every server call sets a value.
+// Used by opname counts (feature 004) and daftar belanja checks/amounts (feature 005).
 
-export type Entry = { itemId: string; fisik: number | null; stokSeen: number | null };
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const key = (sessionId: string) => `opname-queue:${sessionId}`;
-
-export function pending(store: Store, sessionId: string): Record<string, Entry> {
-  return JSON.parse(store.getItem(key(sessionId)) ?? "{}");
+export function pending<T>(store: Store, key: string): Record<string, T> {
+  return JSON.parse(store.getItem(key) ?? "{}");
 }
 
-function write(store: Store, sessionId: string, entries: Record<string, Entry>) {
-  if (Object.keys(entries).length) store.setItem(key(sessionId), JSON.stringify(entries));
-  else store.removeItem(key(sessionId));
+function write<T>(store: Store, key: string, entries: Record<string, T>) {
+  if (Object.keys(entries).length) store.setItem(key, JSON.stringify(entries));
+  else store.removeItem(key);
 }
 
-/** The shown stock is sent only for counts entered offline; online counts use the server stock. */
-export function enqueue(store: Store, sessionId: string, e: Entry & { offline: boolean }) {
-  const entries = pending(store, sessionId);
-  entries[e.itemId] = { itemId: e.itemId, fisik: e.fisik, stokSeen: e.offline ? e.stokSeen : null };
-  write(store, sessionId, entries);
+export function enqueue<T>(store: Store, key: string, id: string, value: T) {
+  write(store, key, { ...pending<T>(store, key), [id]: value });
 }
 
 /** Sends entries one by one; `send` throws to keep an entry. Returns how many are left. */
-export async function flush(store: Store, sessionId: string, send: (e: Entry) => Promise<void>) {
-  for (const e of Object.values(pending(store, sessionId))) {
+export async function flush<T>(store: Store, key: string, send: (id: string, value: T) => Promise<void>) {
+  for (const [id, value] of Object.entries(pending<T>(store, key))) {
     try {
-      await send(e);
+      await send(id, value);
     } catch {
       continue;
     }
-    const now = pending(store, sessionId);
-    if (JSON.stringify(now[e.itemId]) === JSON.stringify(e)) delete now[e.itemId]; // unchanged while sending
-    write(store, sessionId, now);
+    const now = pending<T>(store, key);
+    if (JSON.stringify(now[id]) === JSON.stringify(value)) delete now[id]; // unchanged while sending
+    write(store, key, now);
   }
-  return Object.keys(pending(store, sessionId)).length;
+  return Object.keys(pending(store, key)).length;
 }

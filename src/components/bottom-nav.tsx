@@ -5,16 +5,17 @@ import { usePathname } from "next/navigation";
 import { ClipboardCheck, House, Package, Plus, Users, Warehouse } from "lucide-react";
 import { useCatat } from "@/app/(app)/catat/catat-sheet";
 import { cn } from "cn";
+import { fabClassName } from "@/components/fab";
 
 type Item = { href: string; label: string; icon: typeof House; active: (p: string) => boolean };
 
+/** DS3 Bottom Nav (docked tab bar) plus the Catat FAB floating above it on the right. */
 export function BottomNav({ isAdmin, location }: { isAdmin: boolean; location: string }) {
   const pathname = usePathname();
   const { open } = useCatat();
-  const items: (Item | "catat")[] = [
+  const items: Item[] = [
     { href: "/", label: "Beranda", icon: House, active: (p) => p === "/" },
     { href: `/stok/${location}`, label: "Stok", icon: Warehouse, active: (p) => p.startsWith("/stok") },
-    "catat",
     ...(isAdmin
       ? [
           { href: "/admin/barang", label: "Barang", icon: Package, active: (p: string) => p.startsWith("/admin/barang") },
@@ -22,51 +23,46 @@ export function BottomNav({ isAdmin, location }: { isAdmin: boolean; location: s
         ]
       : [{ href: `/opname/${location}`, label: "Opname", icon: ClipboardCheck, active: (p: string) => p.startsWith("/opname") }]),
   ];
+  // Opname and Belanja have their own sticky buttons; admin list pages have their own add FAB.
+  const showFab = !["/opname", "/belanja", "/admin"].some((p) => pathname.startsWith(p));
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-md px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-      <ul
-        className={cn(
-          "flex h-16 items-center rounded-full border bg-card p-2 shadow-[0_8px_24px_-4px_rgb(0_0_0/0.1),0_2px_6px_rgb(0_0_0/0.05)]",
-          isAdmin ? "justify-between" : "justify-around",
-        )}
-      >
-        {items.map((item) => {
-          if (item === "catat") {
+    <>
+      {showFab && (
+        <button
+          type="button"
+          onClick={() => open()}
+          className={fabClassName}
+        >
+          <Plus className="size-6" aria-hidden />
+          Catat
+        </button>
+      )}
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+        <ul className="mx-auto flex h-[72px] w-full max-w-md items-center justify-around px-2">
+          {items.map(({ href, label, icon: Icon, active }) => {
+            const isActive = active(pathname);
             return (
-              <li key="catat">
-                <button
-                  type="button"
-                  onClick={() => open()}
-                  aria-label="Catat"
-                  className="flex size-12 items-center justify-center rounded-full text-foreground hover:bg-muted"
+              <li key={href} className="flex-1">
+                <Link
+                  href={href}
+                  prefetch={href.startsWith("/opname") ? false : undefined} // opening opname starts a draft
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex flex-col items-center gap-1 text-xs font-semibold",
+                    isActive ? "text-teal-dark" : "text-muted-foreground",
+                  )}
                 >
-                  <Plus className="size-6" aria-hidden />
-                </button>
+                  <span className={cn("flex h-8 w-14 items-center justify-center rounded-[10px]", isActive && "bg-teal-subtle")}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  {label}
+                </Link>
               </li>
             );
-          }
-          const { href, label, icon: Icon } = item;
-          const isActive = item.active(pathname);
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                prefetch={href.startsWith("/opname") ? false : undefined} // opening opname starts a draft
-                aria-label={label}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex h-12 items-center justify-center gap-2 rounded-full",
-                  isActive ? "bg-primary pr-5 pl-4 text-primary-foreground" : "w-12 text-foreground hover:bg-muted",
-                )}
-              >
-                <Icon className={isActive ? "size-5" : "size-6"} aria-hidden />
-                {isActive && <span className="text-sm font-semibold">{label}</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

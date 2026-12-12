@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enqueue, flush, pending } from "../src/app/(app)/opname/[lokasi]/queue";
+import { enqueue, flush, pending } from "../src/lib/queue";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -10,40 +10,37 @@ const memory = () => {
   };
 };
 
-describe("opname count queue (SC-005)", () => {
-  it("keeps the last entry per item and the shown stock only for offline entries", () => {
+describe("offline queue (opname SC-005, belanja US3)", () => {
+  it("keeps the last entry per id, separately per key", () => {
     const store = memory();
-    enqueue(store, "s1", { itemId: "a", fisik: 1, stokSeen: 5, offline: false });
-    enqueue(store, "s1", { itemId: "a", fisik: 2, stokSeen: 5, offline: true });
-    enqueue(store, "s1", { itemId: "b", fisik: null, stokSeen: 3, offline: false });
-    expect(pending(store, "s1")).toEqual({
-      a: { itemId: "a", fisik: 2, stokSeen: 5 },
-      b: { itemId: "b", fisik: null, stokSeen: null },
-    });
+    enqueue(store, "q1", "a", { fisik: 1 });
+    enqueue(store, "q1", "a", { fisik: 2 });
+    enqueue(store, "q1", "b", { fisik: null });
+    expect(pending(store, "q1")).toEqual({ a: { fisik: 2 }, b: { fisik: null } });
     expect(pending(store, "other")).toEqual({});
   });
 
   it("removes sent entries and keeps failed ones", async () => {
     const store = memory();
-    enqueue(store, "s1", { itemId: "a", fisik: 1, stokSeen: null, offline: false });
-    enqueue(store, "s1", { itemId: "b", fisik: 2, stokSeen: null, offline: false });
+    enqueue(store, "q1", "a", 1);
+    enqueue(store, "q1", "b", 2);
     const sent: string[] = [];
-    const left = await flush(store, "s1", async (e) => {
-      if (e.itemId === "b") throw new Error("offline");
-      sent.push(e.itemId);
+    const left = await flush(store, "q1", async (id) => {
+      if (id === "b") throw new Error("offline");
+      sent.push(id);
     });
     expect(sent).toEqual(["a"]);
     expect(left).toBe(1);
-    expect(Object.keys(pending(store, "s1"))).toEqual(["b"]);
-    expect(await flush(store, "s1", async () => {})).toBe(0);
+    expect(Object.keys(pending(store, "q1"))).toEqual(["b"]);
+    expect(await flush(store, "q1", async () => {})).toBe(0);
   });
 
   it("keeps an entry that changed while it was being sent", async () => {
     const store = memory();
-    enqueue(store, "s1", { itemId: "a", fisik: 1, stokSeen: null, offline: false });
-    await flush(store, "s1", async () => {
-      enqueue(store, "s1", { itemId: "a", fisik: 4, stokSeen: null, offline: false });
+    enqueue(store, "q1", "a", { bought: true });
+    await flush(store, "q1", async () => {
+      enqueue(store, "q1", "a", { bought: false });
     });
-    expect(pending(store, "s1")).toEqual({ a: { itemId: "a", fisik: 4, stokSeen: null } });
+    expect(pending(store, "q1")).toEqual({ a: { bought: false } });
   });
 });

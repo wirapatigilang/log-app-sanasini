@@ -40,6 +40,21 @@ online; "Simpan opname" baru aktif setelah semua terkirim. Halaman opname bisa d
 offline lewat service worker (`public/sw.js`) yang hanya terdaftar di production build
 (`npm run build && npm start`), tidak di `npm run dev`.
 
+## Daftar belanja
+
+Setiap 5 menit job `pg_cron` `purchase-list-tick` memeriksa jam pembuatan (default 07.00 WIB, diubah
+admin di halaman Daftar belanja). Setelah jam itu lewat, daftar hari ini dibuat sekali dari semua
+barang aktif di bawah par: saran = par × 2 − stok, dibulatkan ke atas (bilangan bulat untuk
+pcs/btl/pak, 2 desimal untuk lainnya). Membuka `/belanja` setelah jamnya juga membuat daftar jika
+job terlewat; sebelum jamnya admin bisa menekan "Buat sekarang".
+
+Admin (nanti juga supervisor, fitur 006) mengubah jumlah final, menambah dan menghapus barang,
+mencentang "sudah dibeli" (tidak menambah stok), membuat ulang, menandai selesai, dan membuka lagi
+daftar hari ini. Buat ulang hanya menghitung ulang baris otomatis yang belum disentuh; barang yang
+diubah, dicentang, ditambah manual, atau dihapus tetap. Centang dan jumlah tetap bisa diisi tanpa
+sinyal (antrean di HP, `src/lib/queue.ts`). Staf hanya melihat baris lokasinya. Daftar hari
+sebelumnya ada di Riwayat, hanya baca.
+
 ## Cek sebelum selesai
 
 ```bash

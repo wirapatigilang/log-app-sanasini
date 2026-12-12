@@ -14,6 +14,14 @@ export async function teardown() {
   const items = (await db.from("items").select("id").like("nama", "Test item %")).data ?? [];
   const itemIds = items.map((i) => i.id);
 
+  // Daftar belanja: rows of test items, then lists the tests made (today's and those dated 2000).
+  check(await db.from("purchase_list_items").delete().in("item_id", itemIds));
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const lists = (await db.from("purchase_lists").select("id").or(`tanggal.eq.${today},tanggal.lt.2001-01-01`)).data ?? [];
+  check(await db.from("purchase_list_items").delete().in("list_id", lists.map((l) => l.id)));
+  check(await db.from("purchase_lists").delete().in("id", lists.map((l) => l.id)));
+  check(await db.from("app_settings").update({ updated_by: null }).in("updated_by", userIds));
+
   const moves = (await db.from("stock_movements").select("id")
     .or(`item_id.in.(${itemIds}),user_id.in.(${userIds})`)).data ?? [];
   const moveIds = moves.map((m) => m.id);

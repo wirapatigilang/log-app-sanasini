@@ -47,7 +47,7 @@ export default async function OpnamePage({ params }: PageProps<"/opname/[lokasi]
     <>
       <PageHeader
         title="Opname"
-        subtitle={`${location.nama} · mulai ${timeWib(session!.started_at)} oleh ${nameOf.get(session!.started_by) ?? "—"}`}
+        subtitle={`${location.nama}, draf dimulai ${timeWib(session!.started_at)} oleh ${nameOf.get(session!.started_by) ?? "—"}`}
       />
       {isAdmin && (
         <Tabs value={lokasi}>

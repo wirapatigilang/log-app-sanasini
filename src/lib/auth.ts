@@ -31,6 +31,9 @@ export async function getCurrentUser(): Promise<Profile> {
 
 export const homePath = (p: Profile) => `/stok/${p.location_id ?? "bar"}`;
 
+/** Who may change the daftar belanja; feature 006 adds supervisor here and in app.can_manage_purchase(). */
+export const canManagePurchase = (p: Profile) => p.role === "admin";
+
 export async function requireAdmin(): Promise<Profile> {
   const profile = await getCurrentUser();
   if (profile.role !== "admin") redirect(homePath(profile));

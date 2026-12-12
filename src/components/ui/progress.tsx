@@ -12,7 +12,7 @@ export function Progress({ value, className, label }: { value: number; className
       aria-label={label}
       className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}
     >
-      <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+      <div className="h-full rounded-full bg-teal" style={{ width: `${pct}%` }} />
     </div>
   );
 }

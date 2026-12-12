@@ -21,7 +21,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Status({ state }: { state: FormState }) {
   if (state.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>;
-  if (state.ok) return <p role="status" className="text-sm text-primary">{state.ok}</p>;
+  if (state.ok) return <p role="status" className="text-sm text-teal-dark">{state.ok}</p>;
   return null;
 }
 

@@ -1,14 +1,18 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, ClipboardCheck, Package, TriangleAlert, Users } from "lucide-react";
-import { AccountMenu } from "@/components/account-menu";
+import { ChevronRight, Package, ShoppingCart, Users, Warehouse } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser, homePath, type Profile } from "@/lib/auth";
-import { lastOpnameText, todayWib } from "@/lib/date";
+import { startOfTodayWib } from "@/lib/date";
 import { opnameStatus } from "@/lib/opname";
+import { todayPurchase } from "@/lib/purchase";
 import { createClient } from "@/lib/supabase/server";
-import { CatatTiles } from "./catat/catat-tiles";
+import { StockItem } from "./stok/[lokasi]/stock-list";
+import { TodayList } from "./stok/[lokasi]/today-list";
+import { loadToday } from "./stok/[lokasi]/today";
 
 const LOCATION_NAME = { bar: "Bar", kitchen: "Kitchen" } as const;
+const firstName = (nama: string) => nama.trim().split(/\s+/)[0];
 
 export default async function BerandaPage() {
   const user = await getCurrentUser();
@@ -18,148 +22,125 @@ export default async function BerandaPage() {
 async function StaffHome({ user }: { user: Profile }) {
   const location = user.location_id ?? "bar";
   const supabase = await createClient();
-  const [{ data: stock }, status] = await Promise.all([
-    supabase.from("current_stock").select("is_kritis").eq("location_id", location),
+  const [{ data: stock }, status, today, purchase] = await Promise.all([
+    supabase
+      .from("current_stock")
+      .select("item_id, nama, satuan, par_level, stok, is_kritis")
+      .eq("location_id", location)
+      .order("nama"),
     opnameStatus(supabase, [location]),
+    loadToday(supabase, location, user),
+    todayPurchase(supabase),
   ]);
   const opname = status[location];
-  const total = stock?.length ?? 0;
-  const kritis = stock?.filter((s) => s.is_kritis).length ?? 0;
+  const rows = stock ?? [];
+  const kritis = rows.filter((s) => s.is_kritis);
 
   return (
     <>
-      <header className="flex items-center justify-between pt-2">
-        <Image src="/brand-mark.svg" alt="" width={36} height={36} priority />
-        <div className="flex items-center gap-2">
-          <span className="flex h-11 items-center gap-2 rounded-full border bg-card px-3.5 text-sm font-semibold">
-            <span className="size-2 rounded-full bg-primary" aria-hidden />
-            {LOCATION_NAME[location]}
-          </span>
-          <AccountMenu user={user} />
-        </div>
-      </header>
+      <PageHeader title={`Halo, ${firstName(user.nama)}`} subtitle={`Staf ${LOCATION_NAME[location]}`} />
+      <Stats items={[[kritis.length, "Kritis", true], [rows.length, "Barang"], [today.length, "Catatan hari ini"]]} />
+      {!!opname.draftCounted && <DraftCard location={location} counted={opname.draftCounted} total={rows.length} />}
+      <PurchaseCard {...purchase} />
 
-      <div className="flex flex-col items-center gap-1 py-1 text-center">
-        <h1 className="font-heading text-[40px] leading-[1.05] font-extrabold tracking-[-0.03em]">SANA SINI</h1>
-        <p className="font-mono text-[11px] font-bold tracking-[0.06em] text-primary uppercase">Log stok harian</p>
-        <p className="text-xs font-medium text-muted-foreground">
-          Halo {user.nama.trim().split(/\s+/)[0]} · {todayWib()}
-        </p>
-      </div>
-
-      <CatatTiles />
-
-      {!!opname.draftCounted && (
-        <DraftCard location={location} counted={opname.draftCounted} total={total} />
+      {kritis.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionTitle title="Perlu dibeli" href={homePath(user)} link="Lihat stok" />
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+            {kritis.slice(0, 3).map((r) => (
+              <StockItem key={r.item_id} row={r} />
+            ))}
+          </ul>
+        </section>
       )}
 
-      <section className="relative flex flex-col gap-4 overflow-hidden rounded-3xl border bg-card p-[18px]">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute top-[70px] -left-2 font-heading text-[60px] font-extrabold whitespace-nowrap text-primary opacity-5"
-        >
-          SANA SINI
-        </span>
-        <div className="relative flex items-center justify-between">
-          <h2 className="font-heading text-xl leading-[1.25] font-bold tracking-[-0.015em]">Stok {LOCATION_NAME[location]}</h2>
-          <Link href={homePath(user)} className="flex min-h-11 items-center text-sm font-semibold text-primary">
-            Lihat semua ›
-          </Link>
-        </div>
-        <div className="relative grid grid-cols-2 gap-3">
-          <Stat value={total} label="barang" />
-          <Stat value={kritis} label="kritis" className="text-primary" />
-        </div>
-        <p className="relative text-xs font-medium text-muted-foreground">{lastOpnameText(opname.lastAt, opname.lastBy)}</p>
-      </section>
+      <TodayList rows={today} title="Catatan hari ini" />
     </>
   );
 }
 
-function DraftCard({ location, counted, total }: { location: string; counted: number; total: number }) {
+function Stats({ items }: { items: [number, string, boolean?][] }) {
   return (
-    <Link
-      href={`/opname/${location}`}
-      prefetch={false}
-      className="flex items-center gap-3 rounded-3xl bg-primary p-[18px] text-primary-foreground active:scale-[0.98]"
-    >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-[#002324]">
-        <ClipboardCheck className="size-5" aria-hidden />
+    <section className="grid grid-cols-3 gap-2 rounded-2xl border bg-card p-4">
+      {items.map(([value, label, accent]) => (
+        <p key={label} className="flex flex-col">
+          <span className={`text-xl font-semibold tabular-nums ${accent && value > 0 ? "text-primary" : ""}`}>{value}</span>
+          <span className="text-sm text-muted-foreground">{label}</span>
+        </p>
+      ))}
+    </section>
+  );
+}
+
+function SectionTitle({ title, href, link }: { title: string; href: string; link: string }) {
+  return (
+    <div className="flex items-center justify-between">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <Link href={href} className="flex min-h-11 items-center text-sm font-semibold text-teal-dark">
+        {link}
+      </Link>
+    </div>
+  );
+}
+
+function PurchaseCard({ listId, done, bought, total, time }: Awaited<ReturnType<typeof todayPurchase>>) {
+  return (
+    <Link href="/belanja" className="flex items-center gap-3 rounded-2xl border bg-card p-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-teal-subtle text-teal-dark">
+        <ShoppingCart className="size-5" aria-hidden />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-heading text-[17px] leading-[1.3] font-bold tracking-[-0.01em]">
-          Lanjutkan opname {LOCATION_NAME[location as keyof typeof LOCATION_NAME]}
-        </span>
-        <span className="text-xs font-medium text-[#cce1e1]">
-          {counted} dari {total} dihitung
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Daftar belanja hari ini</span>
+        <span className="block text-sm text-muted-foreground">
+          {!listId ? `Dibuat otomatis pukul ${time}` : done ? "Selesai" : `${bought} dari ${total} sudah dibeli`}
         </span>
       </span>
-      <ChevronRight className="size-5 shrink-0" aria-hidden />
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
   );
 }
 
-function Stat({ value, label, className }: { value: number; label: string; className?: string }) {
+function DraftCard({ location, counted, total }: { location: keyof typeof LOCATION_NAME; counted: number; total: number }) {
   return (
-    <p className="flex flex-col gap-0.5">
-      <span className={`font-mono text-[30px] leading-[1.1] font-bold tracking-[-0.03em] ${className ?? ""}`}>{value}</span>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-    </p>
+    <section className="flex items-center gap-3 rounded-2xl border bg-card p-4">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">Opname {LOCATION_NAME[location]} belum selesai</p>
+        <p className="text-sm text-muted-foreground">
+          {counted} dari {total} barang sudah dihitung
+        </p>
+      </div>
+      <Link href={`/opname/${location}`} prefetch={false} className={buttonVariants({ variant: "outline" })}>
+        Lanjutkan
+      </Link>
+    </section>
   );
 }
 
 async function AdminHome({ user }: { user: Profile }) {
   const supabase = await createClient();
-  const [{ data: stock }, { count: itemCount }, { count: userCount }, opname] = await Promise.all([
+  const [{ data: stock }, { count: itemCount }, { count: userCount }, { count: todayCount }, opname, purchase] = await Promise.all([
     supabase.from("current_stock").select("location_id, is_kritis"),
     supabase.from("items").select("id", { count: "exact", head: true }).eq("active", true),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("active", true),
+    supabase
+      .from("stock_movements")
+      .select("id", { count: "exact", head: true })
+      .is("deleted_at", null)
+      .gte("created_at", startOfTodayWib()),
     opnameStatus(supabase, ["bar", "kitchen"]),
+    todayPurchase(supabase),
   ]);
   const rows = stock ?? [];
   const count = (loc: string, kritisOnly = false) =>
     rows.filter((r) => r.location_id === loc && (!kritisOnly || r.is_kritis)).length;
   const kritisBar = count("bar", true);
   const kritisKitchen = count("kitchen", true);
-  const kritis = kritisBar + kritisKitchen;
 
   return (
     <>
-      <header className="-mx-4 -mt-1 flex flex-col gap-5 rounded-b-[32px] bg-primary px-4 pt-4 pb-6 text-primary-foreground">
-        <div className="flex items-center justify-between">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="font-mono text-[11px] font-bold tracking-[0.06em] text-[#5fa3a3] uppercase">Admin · Sana Sini</p>
-            <h1 className="truncate font-heading text-xl leading-[1.25] font-bold tracking-[-0.015em]">
-              Halo, {user.nama.trim().split(/\s+/)[0]}
-            </h1>
-            <p className="text-xs font-medium">{todayWib()}</p>
-          </div>
-          <AccountMenu user={user} />
-        </div>
-        <div className="flex items-center gap-3 pt-1">
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
-            <p className="font-heading text-[26px] leading-[1.15] font-extrabold tracking-[-0.02em] uppercase">
-              {kritis > 0 ? `${kritis} barang di bawah par` : "Semua stok aman"}
-            </p>
-            <p className="text-xs font-medium">
-              Bar {kritisBar} · Kitchen {kritisKitchen}
-            </p>
-            <Link
-              href={`/stok/${kritisKitchen > kritisBar ? "kitchen" : "bar"}`}
-              className="flex items-center gap-1.5 rounded-full bg-card py-3 pr-3 pl-4 text-sm font-semibold text-primary"
-            >
-              Lihat stok
-              <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-          <div className="flex size-28 shrink-0 flex-col items-center justify-center gap-0.5 rounded-3xl border border-[#5fa3a3] bg-[#003a3b]">
-            <TriangleAlert className="size-[22px] text-[#5fa3a3]" aria-hidden />
-            <span className="font-mono text-[30px] leading-[1.1] font-bold tracking-[-0.03em]">{kritis}</span>
-            <span className="font-mono text-[11px] font-bold tracking-[0.06em] text-[#5fa3a3] uppercase">Kritis</span>
-          </div>
-        </div>
-      </header>
-
+      <PageHeader title={`Halo, ${firstName(user.nama)}`} subtitle="Admin" />
+      <Stats items={[[kritisBar + kritisKitchen, "Kritis", true], [itemCount ?? 0, "Barang aktif"], [todayCount ?? 0, "Catatan hari ini"]]} />
+      <PurchaseCard {...purchase} />
       {(["bar", "kitchen"] as const).map(
         (loc) =>
           !!opname[loc].draftCounted && (
@@ -167,11 +148,11 @@ async function AdminHome({ user }: { user: Profile }) {
           ),
       )}
 
-      <section className="flex flex-col gap-3 pt-3">
-        <h2 className="font-heading text-[17px] leading-[1.3] font-bold tracking-[-0.01em]">Kelola</h2>
-        <div className="grid grid-cols-2 gap-2.5">
-          <MenuTile href="/stok/bar" icon={ClipboardCheck} title="Bar" caption={`${count("bar")} barang`} />
-          <MenuTile href="/stok/kitchen" icon={ClipboardCheck} title="Kitchen" caption={`${count("kitchen")} barang`} />
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Kelola</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <MenuTile href="/stok/bar" icon={Warehouse} title="Stok Bar" caption={`${count("bar")} barang, ${kritisBar} kritis`} />
+          <MenuTile href="/stok/kitchen" icon={Warehouse} title="Stok Kitchen" caption={`${count("kitchen")} barang, ${kritisKitchen} kritis`} />
           <MenuTile href="/admin/barang" icon={Package} title="Barang" caption={`${itemCount ?? 0} aktif`} />
           <MenuTile href="/admin/users" icon={Users} title="User" caption={`${userCount ?? 0} aktif`} />
         </div>
@@ -182,15 +163,15 @@ async function AdminHome({ user }: { user: Profile }) {
 
 function MenuTile({ href, icon: Icon, title, caption }: { href: string; icon: typeof Package; title: string; caption: string }) {
   return (
-    <Link href={href} className="flex h-16 min-w-0 items-center gap-2.5 rounded-[18px] bg-card py-2 pr-2.5 pl-2 active:scale-[0.98]">
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary-subtle text-primary">
-        <Icon className="size-[22px]" aria-hidden />
+    <Link href={href} className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 active:scale-[0.98]">
+      <span className="flex size-10 items-center justify-center rounded-[10px] bg-teal-subtle text-teal-dark">
+        <Icon className="size-5" aria-hidden />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-semibold">{title}</span>
-        <span className="truncate text-xs font-medium text-muted-foreground">{caption}</span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-semibold">{title}</span>
+        <span className="truncate text-sm text-muted-foreground">{caption}</span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
   );
 }
+

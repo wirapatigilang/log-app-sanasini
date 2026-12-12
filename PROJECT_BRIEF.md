@@ -24,29 +24,32 @@ Referensi:
 
 | Peran            | Perangkat   | Hak akses                                                                                                     |
 | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------------- |
-| `admin` (owner)  | HP + laptop | Semua lokasi; kelola barang, supplier, user, par level; lihat laporan; export PDF; tandai barang sudah dibeli |
+| `admin` (owner)  | HP + laptop | Semua lokasi; kelola barang, supplier, user, par level, pengaturan (jam daftar belanja); lihat laporan; export PDF; semua hak supervisor |
+| `supervisor`     | HP          | Semua lokasi (Bar dan Kitchen); catat masuk/keluar/waste; kelola daftar belanja (ubah jumlah, tambah/hapus barang, centang sudah dibeli, buat ulang, tandai selesai, buka lagi); koreksi catatan siapa pun termasuk hari sebelumnya; simpan dan buang draf opname semua lokasi. **Tidak** bisa kelola user, barang, par level, atau pengaturan |
 | `staf` (bar)     | HP/tablet   | Catat masuk/keluar/waste/opname hanya untuk lokasi Bar; lihat stok Bar                                        |
 | `staf` (kitchen) | HP/tablet   | Sama, untuk lokasi Kitchen                                                                                    |
 
 
 Hak akses **wajib** ditegakkan di database lewat Supabase **Row Level Security**, bukan hanya di UI.
 
+**Supervisor** menjalankan operasional harian menggantikan owner; owner (`admin`) tetap memegang pengaturan dan kontrol data master. Supervisor tidak terikat lokasi (`location_id` null, seperti admin). Peran ini dibangun di fitur tersendiri (006); sebelum itu, hak supervisor di fitur lain dirancang lewat satu pemeriksaan peran sehingga cukup diaktifkan di 006.
+
 ## 3. Aturan bisnis inti
 
 1. **Stok tidak disimpan sebagai angka yang di-update.** Stok terkini = `SUM(qty)` dari `stock_movements` per item per lokasi (buat view `current_stock`).
 2. Tipe movement: `masuk` (+), `keluar` (−), `waste` (−), `opname` (± selisih).
 3. **Opname:** staf mengisi jumlah fisik → sistem mencatat movement `opname` sebesar `fisik − stok_sistem`.
-4. **Koreksi:** staf boleh edit/hapus entri miliknya **di hari yang sama**; setelah itu hanya admin. Hapus = soft delete (`deleted_at`), tidak pernah hapus permanen. Semua entri menyimpan `user_id` dan `created_at`.
+4. **Koreksi:** staf boleh edit/hapus entri miliknya **di hari yang sama**; setelah itu hanya admin atau supervisor. Hapus = soft delete (`deleted_at`), tidak pernah hapus permanen. Semua entri menyimpan `user_id` dan `created_at`.
 5. **Par level** (stok minimum) disimpan per item per lokasi. Satu barang bisa ada di dua lokasi dengan stok dan par level terpisah.
 6. **Saran beli (MVP):** jika `stok < par_level`, maka `qty_saran = par_level × 2 − stok`.
-7. **Daftar belanja:** setiap pagi (jam diatur admin, default 07.00) `pg_cron` membuat draf `purchase_list` untuk hari itu dari semua barang di bawah par level. Admin bisa ubah jumlah, tambah barang manual, dan menandai item sudah dibeli. Status list: `draft` → `diekspor` → `selesai`.
+7. **Daftar belanja:** setiap pagi (jam diatur admin, default 07.00) `pg_cron` membuat draf `purchase_list` untuk hari itu dari semua barang di bawah par level. Admin atau supervisor bisa ubah jumlah, tambah barang manual, dan menandai item sudah dibeli; jam pembuatan hanya diatur admin. Status list: `draft` → `diekspor` → `selesai`.
 
 ## 4. Fitur
 
 ### Fase 1 — MVP pencatatan (kerjakan ini dulu)
 
 - Login (email/password atau magic link), sesi tetap aktif di HP staf.
-- Admin: CRUD user (peran + lokasi), CRUD barang (nama, kategori, satuan, lokasi, par level, aktif).
+- Admin: CRUD user (peran admin/supervisor/staf + lokasi untuk staf), CRUD barang (nama, kategori, satuan, lokasi, par level, aktif).
 - Form catat cepat: pilih tipe → cari barang → isi jumlah → simpan (≤ 3 tap).
 - Halaman stok per lokasi: daftar barang, jumlah, progress terhadap par level, badge **Kritis**/**Aman**, pencarian.
 - Stock opname.
@@ -82,7 +85,7 @@ Supplier + lead time, saran beli berbasis rata-rata pemakaian 14 hari, daftar pe
 
 ```
 locations          id, nama                                   -- 'Bar', 'Kitchen'
-profiles           id (= auth.users.id), nama, role ('admin'|'staf'), location_id (null untuk admin)
+profiles           id (= auth.users.id), nama, role ('admin'|'supervisor'|'staf'), location_id (null untuk admin dan supervisor)
 items              id, nama, kategori, satuan, aktif, created_at
 item_locations     item_id, location_id, par_level             -- PK (item_id, location_id)
 stock_movements    id, item_id, location_id, tipe ('masuk'|'keluar'|'waste'|'opname'),
